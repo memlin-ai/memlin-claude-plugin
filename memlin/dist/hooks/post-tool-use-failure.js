@@ -4251,7 +4251,7 @@ function featureLabel(projectKind, nounOverride) {
   if (nounOverride === "workstream") return FEATURE_LABELS.general;
   return projectKind === "general" ? FEATURE_LABELS.general : FEATURE_LABELS.code;
 }
-var DOCUMENT_KINDS, DOCUMENT_SCOPES, DOCUMENT_STATUSES, FEATURE_LABELS, MEMORY_TYPES, MEMBER_ROLES, ACCOUNT_TIERS, FREE_TIER_METERS, METERED_EVENT_TYPES;
+var DOCUMENT_KINDS, DOCUMENT_SCOPES, DOCUMENT_STATUSES, FEATURE_LABELS, MEMORY_TYPES, OWNER_CORRECTIONS_MAX_CHARS, DOCUMENT_CUSTOM_MAX_CHARS, MEMBER_ROLES, ACCOUNT_TIERS, FREE_TIER_METERS, METERED_EVENT_TYPES;
 var init_constants = __esm({
   "packages/shared/dist/constants.js"() {
     "use strict";
@@ -4308,6 +4308,8 @@ var init_constants = __esm({
       "episodic",
       "working"
     ];
+    OWNER_CORRECTIONS_MAX_CHARS = 1200;
+    DOCUMENT_CUSTOM_MAX_CHARS = 8 * 1024;
     MEMBER_ROLES = ["owner", "admin", "member", "viewer"];
     ACCOUNT_TIERS = ["free", "starter", "pro", "team", "enterprise"];
     FREE_TIER_METERS = [
@@ -8435,6 +8437,7 @@ var init_research_sources = __esm({
 var init_current_work = __esm({
   "packages/shared/dist/current-work.js"() {
     "use strict";
+    init_constants();
   }
 });
 
@@ -8447,8 +8450,9 @@ var init_conversation_context = __esm({
   "packages/shared/dist/conversation-context.js"() {
     "use strict";
     init_goal_criteria();
+    init_constants();
     init_current_work();
-    STATUS_REQUEST = /^\s*(?:what(?: is|['’]?s)? (?:next|left|remaining|the status)|where (?:are we|did we leave off)|status(?: update)?|how (?:are we doing|is it going))(?: please)?\s*[?.!]*$/i;
+    STATUS_REQUEST = /^\s*(?:what(?: is|['’]?s)? (?:next|left|remaining|the status)|what else is (?:left|remaining)|where (?:are we|did we leave off|does (?:this|it) stand)|status(?: update)?|how (?:are we doing|is it going))(?: please)?\s*[?.!]*$/i;
     REFERENCE_ONLY_TURN_PATTERNS = [
       /^\s*(yes|no|yeah|yep|nope|ok|okay|sure|right|sounds good|got it)\s*[?.!]*$/i,
       /^\s*(?:(?:yes|yeah|yep|ok|okay|sure|right|sounds good)[,;:]?\s+)?(?:please\s+)?(continue|keep going|go on|go ahead|proceed|try again|one more time|tell me more)(?:\s+please)?\s*[?.!]*$/i,
@@ -8456,17 +8460,27 @@ var init_conversation_context = __esm({
       /^\s*(explain|show me|expand|elaborate)\s+(that|this|it|more)\s*[?.!]*$/i,
       /^\s*(why|how|how so|where|when|which one|show me|more|and the tests)\s*[?.!]*$/i,
       STATUS_REQUEST,
+      /^\s*continue with (?:that|this|the same) (?:fix|task|work)\s*[?.!]*$/i,
+      /^\s*(?:(?:yes|ok|okay|sure)[,;:]?\s+)?(?:(?:can|could|would|will)\s+you\s+)?(?:please\s+)?(?:go ahead and )?(?:continue|proceed|keep going|go on)(?:\s+(?:with|on)\s+(?:it|that|this|them|the same)(?:\s+(?:fix|task|work))?)?(?:\s+please)?\s*[?.!]*$/i,
       /^\s*(the (first|second|third|last|other) one|option\s+(one|two|three|[1-3]))\s*[?.!]*$/i
     ];
   }
 });
 
 // packages/shared/dist/session-context.js
-var SourceHash, QuoteSource, Correction, PENDING_OWNER_TEXT_MAX, SessionContextSchema, SESSION_CAPTURE_MESSAGE_MAX_CHARS, SESSION_CAPTURE_REQUEST_MAX_BYTES, SessionContextCaptureRequestSchema, SessionContextProposalSchema;
+function renderOwnerCorrections(quotes) {
+  return quotes.map((quote) => "> " + quote.replace(/^#/gm, "\\#").replace(/\n/g, "\n> ")).join("\n");
+}
+function sessionCorrectionsFit(quotes) {
+  return quotes.length <= MAX_CORRECTION_SOURCES && renderOwnerCorrections(quotes).length <= OWNER_CORRECTIONS_MAX_CHARS;
+}
+var SourceHash, QuoteSource, Correction, PENDING_OWNER_TEXT_MAX, MAX_CORRECTION_SOURCES, SessionContextSchema, SESSION_CAPTURE_MESSAGE_MAX_CHARS, SESSION_CAPTURE_REQUEST_MAX_BYTES, SessionContextCaptureRequestSchema, SessionContextProposalSchema;
 var init_session_context = __esm({
   "packages/shared/dist/session-context.js"() {
     "use strict";
     init_zod();
+    init_constants();
+    init_redact();
     init_conversation_context();
     SourceHash = external_exports.string().regex(/^[a-f0-9]{64}$/);
     QuoteSource = external_exports.union([external_exports.literal("current"), external_exports.number().int().min(0).max(2)]);
@@ -8477,19 +8491,20 @@ var init_session_context = __esm({
       "short correction must be a substantive constraint"
     );
     PENDING_OWNER_TEXT_MAX = 1200;
+    MAX_CORRECTION_SOURCES = 24;
     SessionContextSchema = external_exports.object({
       format: external_exports.literal(1),
       objective: external_exports.string().min(12).max(600).nullable(),
       objective_source: SourceHash.nullable(),
-      corrections: external_exports.array(Correction).max(4),
-      correction_sources: external_exports.array(SourceHash).max(4),
+      corrections: external_exports.array(Correction).max(MAX_CORRECTION_SOURCES),
+      correction_sources: external_exports.array(SourceHash).max(MAX_CORRECTION_SOURCES),
       last_message: SourceHash,
       uncertain: external_exports.boolean(),
       pending_messages: external_exports.array(external_exports.string().min(1).max(1e3)).max(3).default([]),
       pending_sources: external_exports.array(SourceHash).max(3).default([]),
       pending_overflow: external_exports.boolean().default(false)
     }).strict().refine(
-      (s) => s.objective === null === (s.objective_source === null) && s.corrections.length === s.correction_sources.length && s.pending_messages.length === s.pending_sources.length && s.pending_messages.reduce((sum, message) => sum + message.length, 0) <= PENDING_OWNER_TEXT_MAX && (s.uncertain || !s.pending_messages.length && !s.pending_overflow),
+      (s) => s.objective === null === (s.objective_source === null) && s.corrections.length === s.correction_sources.length && (s.corrections.length <= 4 || sessionCorrectionsFit(s.corrections)) && s.pending_messages.length === s.pending_sources.length && s.pending_messages.reduce((sum, message) => sum + message.length, 0) <= PENDING_OWNER_TEXT_MAX && (s.uncertain || !s.pending_messages.length && !s.pending_overflow),
       "capture source mismatch"
     );
     SESSION_CAPTURE_MESSAGE_MAX_CHARS = 32e3;
@@ -25816,6 +25831,7 @@ import http from "node:http";
 import crypto4 from "node:crypto";
 import os12 from "node:os";
 import path13 from "node:path";
+import { isDeepStrictEqual } from "node:util";
 var init_companion_client = __esm({
   "packages/plugin-core/dist/companion-client.js"() {
     "use strict";
@@ -25936,6 +25952,9 @@ init_atomic_rename();
 var PRIVATE_TTL_MS = 24 * 60 * 60 * 1e3;
 var DENIED_TTL_MS = 10 * 60 * 1e3;
 var HASH_CHUNK_BYTES = 1024 * 1024;
+var cursorFooter = Buffer.from('\n{"type":"turn_ended","status":"success"}\n');
+var digest = (text2) => createHash3("sha256").update(text2).digest("hex");
+var INITIAL_BOUNDARY = digest(JSON.stringify(null));
 
 // packages/plugin-core/dist/memlin-api-client.js
 var RESOLVE_V2_MAX_LINE_BYTES = 2 * 1024 * 1024;
@@ -25983,7 +26002,7 @@ import path11 from "node:path";
 import { execFileSync } from "node:child_process";
 var LOCK_STALE_MS = 1e4;
 var STATE_VERSION = 1;
-function digest(value) {
+function digest2(value) {
   return crypto3.createHash("sha256").update(value).digest("hex");
 }
 function git(cwd, args) {
@@ -26014,11 +26033,11 @@ function localBrokerIdentity(cwd) {
   const commonDir = canonical(
     path11.isAbsolute(commonRaw) ? commonRaw : path11.resolve(cwd, commonRaw)
   );
-  const deviceId = digest(`${os11.hostname()}\0${os11.platform()}\0${os11.arch()}`);
+  const deviceId = digest2(`${os11.hostname()}\0${os11.platform()}\0${os11.arch()}`);
   return {
     root,
     commonDir,
-    worktreeId: digest(`${deviceId}\0${root}`),
+    worktreeId: digest2(`${deviceId}\0${root}`),
     deviceId,
     branch: git(cwd, ["rev-parse", "--abbrev-ref", "HEAD"]),
     head: git(cwd, ["rev-parse", "HEAD"])

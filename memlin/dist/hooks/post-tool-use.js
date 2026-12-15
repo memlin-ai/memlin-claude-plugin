@@ -4380,7 +4380,7 @@ function featureLabel(projectKind, nounOverride) {
   if (nounOverride === "workstream") return FEATURE_LABELS.general;
   return projectKind === "general" ? FEATURE_LABELS.general : FEATURE_LABELS.code;
 }
-var DOCUMENT_KINDS, DOCUMENT_SCOPES, DOCUMENT_STATUSES, FEATURE_LABELS, MEMORY_TYPES, MEMBER_ROLES, ACCOUNT_TIERS, FREE_TIER_METERS, METERED_EVENT_TYPES;
+var DOCUMENT_KINDS, DOCUMENT_SCOPES, DOCUMENT_STATUSES, FEATURE_LABELS, MEMORY_TYPES, OWNER_CORRECTIONS_MAX_CHARS, DOCUMENT_CUSTOM_MAX_CHARS, MEMBER_ROLES, ACCOUNT_TIERS, FREE_TIER_METERS, METERED_EVENT_TYPES;
 var init_constants = __esm({
   "packages/shared/dist/constants.js"() {
     "use strict";
@@ -4437,6 +4437,8 @@ var init_constants = __esm({
       "episodic",
       "working"
     ];
+    OWNER_CORRECTIONS_MAX_CHARS = 1200;
+    DOCUMENT_CUSTOM_MAX_CHARS = 8 * 1024;
     MEMBER_ROLES = ["owner", "admin", "member", "viewer"];
     ACCOUNT_TIERS = ["free", "starter", "pro", "team", "enterprise"];
     FREE_TIER_METERS = [
@@ -8702,6 +8704,7 @@ var init_research_sources = __esm({
 var init_current_work = __esm({
   "packages/shared/dist/current-work.js"() {
     "use strict";
+    init_constants();
   }
 });
 
@@ -8714,8 +8717,9 @@ var init_conversation_context = __esm({
   "packages/shared/dist/conversation-context.js"() {
     "use strict";
     init_goal_criteria();
+    init_constants();
     init_current_work();
-    STATUS_REQUEST = /^\s*(?:what(?: is|['’]?s)? (?:next|left|remaining|the status)|where (?:are we|did we leave off)|status(?: update)?|how (?:are we doing|is it going))(?: please)?\s*[?.!]*$/i;
+    STATUS_REQUEST = /^\s*(?:what(?: is|['’]?s)? (?:next|left|remaining|the status)|what else is (?:left|remaining)|where (?:are we|did we leave off|does (?:this|it) stand)|status(?: update)?|how (?:are we doing|is it going))(?: please)?\s*[?.!]*$/i;
     REFERENCE_ONLY_TURN_PATTERNS = [
       /^\s*(yes|no|yeah|yep|nope|ok|okay|sure|right|sounds good|got it)\s*[?.!]*$/i,
       /^\s*(?:(?:yes|yeah|yep|ok|okay|sure|right|sounds good)[,;:]?\s+)?(?:please\s+)?(continue|keep going|go on|go ahead|proceed|try again|one more time|tell me more)(?:\s+please)?\s*[?.!]*$/i,
@@ -8723,17 +8727,27 @@ var init_conversation_context = __esm({
       /^\s*(explain|show me|expand|elaborate)\s+(that|this|it|more)\s*[?.!]*$/i,
       /^\s*(why|how|how so|where|when|which one|show me|more|and the tests)\s*[?.!]*$/i,
       STATUS_REQUEST,
+      /^\s*continue with (?:that|this|the same) (?:fix|task|work)\s*[?.!]*$/i,
+      /^\s*(?:(?:yes|ok|okay|sure)[,;:]?\s+)?(?:(?:can|could|would|will)\s+you\s+)?(?:please\s+)?(?:go ahead and )?(?:continue|proceed|keep going|go on)(?:\s+(?:with|on)\s+(?:it|that|this|them|the same)(?:\s+(?:fix|task|work))?)?(?:\s+please)?\s*[?.!]*$/i,
       /^\s*(the (first|second|third|last|other) one|option\s+(one|two|three|[1-3]))\s*[?.!]*$/i
     ];
   }
 });
 
 // packages/shared/dist/session-context.js
-var SourceHash, QuoteSource, Correction, PENDING_OWNER_TEXT_MAX, SessionContextSchema, SESSION_CAPTURE_MESSAGE_MAX_CHARS, SESSION_CAPTURE_REQUEST_MAX_BYTES, SessionContextCaptureRequestSchema, SessionContextProposalSchema;
+function renderOwnerCorrections(quotes) {
+  return quotes.map((quote) => "> " + quote.replace(/^#/gm, "\\#").replace(/\n/g, "\n> ")).join("\n");
+}
+function sessionCorrectionsFit(quotes) {
+  return quotes.length <= MAX_CORRECTION_SOURCES && renderOwnerCorrections(quotes).length <= OWNER_CORRECTIONS_MAX_CHARS;
+}
+var SourceHash, QuoteSource, Correction, PENDING_OWNER_TEXT_MAX, MAX_CORRECTION_SOURCES, SessionContextSchema, SESSION_CAPTURE_MESSAGE_MAX_CHARS, SESSION_CAPTURE_REQUEST_MAX_BYTES, SessionContextCaptureRequestSchema, SessionContextProposalSchema;
 var init_session_context = __esm({
   "packages/shared/dist/session-context.js"() {
     "use strict";
     init_zod();
+    init_constants();
+    init_redact();
     init_conversation_context();
     SourceHash = external_exports.string().regex(/^[a-f0-9]{64}$/);
     QuoteSource = external_exports.union([external_exports.literal("current"), external_exports.number().int().min(0).max(2)]);
@@ -8744,19 +8758,20 @@ var init_session_context = __esm({
       "short correction must be a substantive constraint"
     );
     PENDING_OWNER_TEXT_MAX = 1200;
+    MAX_CORRECTION_SOURCES = 24;
     SessionContextSchema = external_exports.object({
       format: external_exports.literal(1),
       objective: external_exports.string().min(12).max(600).nullable(),
       objective_source: SourceHash.nullable(),
-      corrections: external_exports.array(Correction).max(4),
-      correction_sources: external_exports.array(SourceHash).max(4),
+      corrections: external_exports.array(Correction).max(MAX_CORRECTION_SOURCES),
+      correction_sources: external_exports.array(SourceHash).max(MAX_CORRECTION_SOURCES),
       last_message: SourceHash,
       uncertain: external_exports.boolean(),
       pending_messages: external_exports.array(external_exports.string().min(1).max(1e3)).max(3).default([]),
       pending_sources: external_exports.array(SourceHash).max(3).default([]),
       pending_overflow: external_exports.boolean().default(false)
     }).strict().refine(
-      (s) => s.objective === null === (s.objective_source === null) && s.corrections.length === s.correction_sources.length && s.pending_messages.length === s.pending_sources.length && s.pending_messages.reduce((sum, message) => sum + message.length, 0) <= PENDING_OWNER_TEXT_MAX && (s.uncertain || !s.pending_messages.length && !s.pending_overflow),
+      (s) => s.objective === null === (s.objective_source === null) && s.corrections.length === s.correction_sources.length && (s.corrections.length <= 4 || sessionCorrectionsFit(s.corrections)) && s.pending_messages.length === s.pending_sources.length && s.pending_messages.reduce((sum, message) => sum + message.length, 0) <= PENDING_OWNER_TEXT_MAX && (s.uncertain || !s.pending_messages.length && !s.pending_overflow),
       "capture source mismatch"
     );
     SESSION_CAPTURE_MESSAGE_MAX_CHARS = 32e3;
@@ -26307,6 +26322,7 @@ import http from "node:http";
 import crypto2 from "node:crypto";
 import os2 from "node:os";
 import path3 from "node:path";
+import { isDeepStrictEqual } from "node:util";
 function companionSocketPath(env = process.env) {
   const override = env[COMPANION_SOCKET_ENV];
   if (override) return override;
@@ -26319,10 +26335,10 @@ function companionRunDir() {
   return path3.join(os2.homedir(), ".config", "memlin", "run");
 }
 function deriveResolveId(input) {
-  const digest2 = crypto2.createHash("sha256").update("memlin.resolve.v2\0").update(JSON.stringify([input.accountId, input.host, input.sessionId ?? null, input.turnId])).digest().subarray(0, 16);
-  digest2[6] = digest2[6] & 15 | 80;
-  digest2[8] = digest2[8] & 63 | 128;
-  const hex = digest2.toString("hex");
+  const digest3 = crypto2.createHash("sha256").update("memlin.resolve.v2\0").update(JSON.stringify([input.accountId, input.host, input.sessionId ?? null, input.turnId])).digest().subarray(0, 16);
+  digest3[6] = digest3[6] & 15 | 80;
+  digest3[8] = digest3[8] & 63 | 128;
+  const hex = digest3.toString("hex");
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 function companionDisabled(env = process.env) {
@@ -26333,6 +26349,10 @@ function companionDisabled(env = process.env) {
 async function companionRequest(method, body, opts = {}) {
   const env = opts.env ?? process.env;
   if (companionDisabled(env)) return null;
+  if (method === "memory.search" || method === "memory.read") return null;
+  const scopedRead = method === "memory.search-scoped" || method === "memory.read-scoped";
+  const scope = scopedRead ? body?.scope : null;
+  if (scopedRead && !scope) return null;
   if (Date.now() < socketDeadUntil) return null;
   const timeoutMs = opts.timeoutMs ?? CALL_TIMEOUTS[method] ?? DEFAULT_CALL_TIMEOUT_MS;
   const payload = JSON.stringify(body ?? {});
@@ -26366,7 +26386,9 @@ async function companionRequest(method, body, opts = {}) {
           settled = true;
           if (res.statusCode !== 200) return resolve(null);
           try {
-            resolve(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+            const result = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+            if (scopedRead && !isDeepStrictEqual(scope, result?.scope)) return resolve(null);
+            resolve(result);
           } catch {
             resolve(null);
           }
@@ -26415,10 +26437,10 @@ async function companionSyncNow(req) {
   return companionRequest("sync.now", req);
 }
 async function companionSearchLocal(req) {
-  return companionRequest("memory.search", req);
+  return companionRequest("memory.search-scoped", req);
 }
 async function companionReadLocal(req) {
-  return companionRequest("memory.read", req);
+  return companionRequest("memory.read-scoped", req);
 }
 async function companionResolveStart(req, opts = {}) {
   const task = resolveQueryText(req.task, COMPANION_RESOLVE_TASK_MAX_CHARS);
@@ -26520,7 +26542,9 @@ var init_companion_client = __esm({
       "login.start": 1e4,
       // Local-store reads walk the materialized doc tree on disk.
       "memory.search": 2e3,
-      "memory.read": 2e3
+      "memory.read": 2e3,
+      "memory.search-scoped": 3500,
+      "memory.read-scoped": 3500
     };
     socketDeadUntil = 0;
     SOCKET_DEAD_TTL_MS = 5e3;
@@ -26880,7 +26904,7 @@ var init_workspace_binding = __esm({
 import { execSync as execSync4 } from "node:child_process";
 import { promises as fs15 } from "node:fs";
 import path25 from "node:path";
-import os18 from "node:os";
+import os19 from "node:os";
 
 // packages/plugin-core/dist/client.js
 import { promises as fs8 } from "node:fs";
@@ -27612,6 +27636,9 @@ async function notePrivateUntil(accountId, header, now = Date.now(), levelHeader
   await writePrivateState(state, now);
 }
 var HASH_CHUNK_BYTES = 1024 * 1024;
+var cursorFooter = Buffer.from('\n{"type":"turn_ended","status":"success"}\n');
+var digest = (text2) => createHash3("sha256").update(text2).digest("hex");
+var INITIAL_BOUNDARY = digest(JSON.stringify(null));
 function isPrivateAllowedWrite(method, pathAndQuery) {
   if (method === "GET") return true;
   const pathOnly = pathAndQuery.split("?")[0];
@@ -27626,7 +27653,7 @@ function agentDevice() {
 var cachedAgentVersion = null;
 function agentVersion() {
   if (cachedAgentVersion) return cachedAgentVersion;
-  cachedAgentVersion = "0.2.122";
+  cachedAgentVersion = "0.2.123";
   return cachedAgentVersion;
 }
 function agentCapabilities() {
@@ -27834,6 +27861,9 @@ var MemlinApiClient = class {
         res = await fetch(url2, {
           method,
           headers,
+          // A synchronized edit has one destination. A 307/308 redirect
+          // must never replay its contents to a second service.
+          ...method === "PUT" && pathAndQuery === "/documents" ? { redirect: "error" } : {},
           // A dead socket must abort rather than hang the caller forever.
           signal: signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal,
           ...body !== void 0 ? { body: JSON.stringify(body) } : {}
@@ -27873,7 +27903,7 @@ var MemlinApiClient = class {
       if (!res.ok) {
         const serverError = parsed?.error;
         const errMsg = typeof serverError === "string" && serverError ? singleLine(serverError, 300) : describeOpaqueBody(res.status, text2);
-        const captureCode = pathAndQuery === "/scribe/session-context" && typeof refusedCode === "string" && /^session_context_(deadline|unavailable)_(auth|validate|scope|policy|funding|model_routing|provider|metering|parse)$/.test(
+        const captureCode = (pathAndQuery === "/scribe/session" || pathAndQuery === "/scribe/diff") && parsed?.retryable === true && (res.status === 503 && refusedCode === "scribe_route_unavailable" || res.status === 429 && refusedCode === "scribe_rate_limited") ? refusedCode : pathAndQuery === "/scribe/session-context" && typeof refusedCode === "string" && /^session_context_(deadline|unavailable)_(auth|validate|scope|policy|funding|model_routing|provider|metering|parse)$/.test(
           refusedCode
         ) ? refusedCode : void 0;
         throw new MemlinApiError(
@@ -28261,7 +28291,14 @@ var MemlinApiClient = class {
   }
   /** POST /documents — create or update a document. */
   async writeDocument(input, callOpts = {}) {
-    return this.request("POST", "/documents", input, callOpts);
+    const { checkpoint, ...opts } = callOpts;
+    const body = checkpoint ? { checkpoint: { ...input, ...checkpoint } } : input;
+    return this.request("POST", "/documents", body, opts);
+  }
+  /** No POST fallback. Older services cannot guarantee placement under lock.
+   * The nested envelope is invalid even if a gateway rewrites the verb. */
+  async syncDocumentEdit(edit) {
+    return this.request("PUT", "/documents", { edit });
   }
   /** POST /memory/task-notes (hold) — save a note written during a running
    *  task as pending: held in the project inbox until the task's outcome is
@@ -28799,6 +28836,10 @@ var MemlinApiClient = class {
    */
   async scribeSession(input, opts = {}) {
     const light = await this.lightStatus(opts.accountId);
+    if (opts.beforeRegularDispatch) {
+      if (light === void 0 || light?.active) throw new Error("Scribe eligibility changed");
+      await opts.beforeRegularDispatch();
+    }
     if (light?.active) {
       const { readFile } = await import("node:fs/promises");
       const { resolve } = await import("node:path");
@@ -29369,21 +29410,23 @@ function isWorkspaceActive(input) {
 }
 
 // packages/plugin-core/dist/plan-sync.js
-import { constants as constants3, promises as fs13 } from "node:fs";
+import { constants as constants4, promises as fs13 } from "node:fs";
 import path16 from "node:path";
 
 // packages/plugin-core/dist/state.js
+import { constants as constants3, promises as fs11 } from "node:fs";
+import { isDeepStrictEqual as isDeepStrictEqual2 } from "node:util";
 init_atomic_rename();
-import { promises as fs11 } from "node:fs";
 import path14 from "node:path";
 import os12 from "node:os";
 import crypto4 from "node:crypto";
 var STATE_FILE = path14.join(os12.homedir(), ".config", "memlin", "state.json");
-async function readState() {
+async function readState(strict = false) {
   try {
     const raw = await fs11.readFile(STATE_FILE, "utf8");
     return JSON.parse(raw);
-  } catch {
+  } catch (error40) {
+    if (strict && error40.code !== "ENOENT") throw error40;
     return { documents: {} };
   }
 }
@@ -29414,6 +29457,7 @@ async function acquireStateLock() {
           continue;
         }
       } catch {
+        if (Date.now() >= deadline) return false;
         continue;
       }
       if (Date.now() >= deadline) return false;
@@ -29425,10 +29469,11 @@ async function releaseStateLock() {
   await fs11.rmdir(LOCK_DIR).catch(() => {
   });
 }
-async function updateState(mutate) {
+async function updateState(mutate, opts = {}) {
   const locked = await acquireStateLock();
+  if (!locked && opts.requireLock) throw new Error("Local state is busy");
   try {
-    const state = await readState();
+    const state = await readState(opts.requireLock);
     await mutate(state);
     await writeState(state);
     return state;
@@ -29444,6 +29489,8 @@ function hash(content) {
 import { promises as fs12 } from "node:fs";
 import { existsSync as existsSync2 } from "node:fs";
 import path15 from "node:path";
+import os13 from "node:os";
+import { isDeepStrictEqual as isDeepStrictEqual3 } from "node:util";
 
 // packages/plugin-core/dist/light-gate.js
 var LIGHT_GATE_TTL_MS = 5 * 6e4;
@@ -29562,8 +29609,8 @@ function withCopy(previous, entry, directory) {
   const copies = previous?.document_id === entry.document_id ? previous.plan_copy_hashes : {};
   return { ...entry, plan_copy_hashes: { ...copies, [directory]: entry.content_hash } };
 }
-function matchesSync(entry, directory, digest2) {
-  return entry?.content_hash === digest2 || entry?.plan_copy_hashes?.[directory] === digest2;
+function matchesSync(entry, directory, digest3) {
+  return entry?.content_hash === digest3 || entry?.plan_copy_hashes?.[directory] === digest3;
 }
 function resolveTargetDocId(stateEntry, binding) {
   return stateEntry?.document_id || binding?.documentId || void 0;
@@ -29842,7 +29889,7 @@ import path19 from "node:path";
 import { execSync } from "node:child_process";
 import { realpathSync as realpathSync2 } from "node:fs";
 import path18 from "node:path";
-import os14 from "node:os";
+import os15 from "node:os";
 
 // packages/plugin-core/dist/edit-broker-local.js
 import crypto5 from "node:crypto";
@@ -29857,12 +29904,12 @@ import {
   rmSync,
   writeFileSync as writeFileSync2
 } from "node:fs";
-import os13 from "node:os";
+import os14 from "node:os";
 import path17 from "node:path";
 import { execFileSync as execFileSync2 } from "node:child_process";
 var LOCK_STALE_MS2 = 1e4;
 var STATE_VERSION = 1;
-function digest(value) {
+function digest2(value) {
   return crypto5.createHash("sha256").update(value).digest("hex");
 }
 function git(cwd, args) {
@@ -29893,11 +29940,11 @@ function localBrokerIdentity(cwd) {
   const commonDir = canonical(
     path17.isAbsolute(commonRaw) ? commonRaw : path17.resolve(cwd, commonRaw)
   );
-  const deviceId = digest(`${os13.hostname()}\0${os13.platform()}\0${os13.arch()}`);
+  const deviceId = digest2(`${os14.hostname()}\0${os14.platform()}\0${os14.arch()}`);
   return {
     root,
     commonDir,
-    worktreeId: digest(`${deviceId}\0${root}`),
+    worktreeId: digest2(`${deviceId}\0${root}`),
     deviceId,
     branch: git(cwd, ["rev-parse", "--abbrev-ref", "HEAD"]),
     head: git(cwd, ["rev-parse", "HEAD"])
@@ -30091,7 +30138,7 @@ async function recordEditActivity(ctx, payload) {
     const rawPaths = editedPathsFromHook(payload.tool_name, payload.tool_input);
     if (rawPaths.length === 0) return;
     const cwd = payload.cwd ?? process.cwd();
-    const plansDir2 = path18.join(os14.homedir(), ".claude", "plans");
+    const plansDir2 = path18.join(os15.homedir(), ".claude", "plans");
     const abs = rawPaths.map((p) => path18.resolve(cwd, p));
     const codePaths = abs.filter((p) => !p.startsWith(plansDir2 + path18.sep));
     if (codePaths.length === 0) return;
@@ -30134,7 +30181,7 @@ import {
   rmSync as rmSync2,
   writeFileSync as writeFileSync3
 } from "node:fs";
-import os15 from "node:os";
+import os16 from "node:os";
 import path20 from "node:path";
 import { execFileSync as execFileSync3, spawnSync } from "node:child_process";
 function brokerPaths(rawPaths, cwd) {
@@ -30195,14 +30242,14 @@ import path21 from "node:path";
 init_dist();
 init_atomic_rename();
 import { promises as fs14 } from "node:fs";
-import os16 from "node:os";
+import os17 from "node:os";
 import path22 from "node:path";
 init_workspace_binding();
 init_dist();
 
 // packages/plugin-core/dist/deploy-broker.js
 import { existsSync as existsSync4, mkdirSync as mkdirSync3, readFileSync as readFileSync8, unlinkSync as unlinkSync2, writeFileSync as writeFileSync4 } from "node:fs";
-import os17 from "node:os";
+import os18 from "node:os";
 import path23 from "node:path";
 
 // packages/plugin-core/dist/pre-tool-use-handler.js
@@ -30219,6 +30266,16 @@ var ruleSelector = new RegExp(
 );
 var instanceBranch = new RegExp(
   String.raw`\b(?:if|when|case|return)\b[^;]{0,96}\b${ruleEntity}\.?id\s*(?:={1,3}(?!=)\s*[0-9"']|in\s*(?:\[|\())` + String.raw`|\bswitch\s*\(\s*${ruleEntity}\.?id\s*\)` + String.raw`|\[\s*["'0-9][^\]\n]{0,128}\]\.includes\(\s*${ruleEntity}\.?id\s*\)`
+);
+var namedComparison = new RegExp(
+  String.raw`\b${ruleEntity}\.?(?:id|slug)\s*(?:[!=]==?)\s*(?:\d+\b|["'][\w.-]{1,100}["'])`
+);
+var policyLookup = new RegExp(
+  String.raw`\[\s*(?:\w+\.)?${ruleEntity}\.?(?:id|slug)\s*\]\s*(?:\?\?|\|\|)\s*(?:plan|policy|strategy|subscription)\.\w*(?:limits?|quota|pricing|entitlements?|eligibility|enabled|allowed)\b`
+);
+var displayProperty = String.raw`(?:${ruleEntity}\.(?:profile\.)?|profile\.)(?:name|displayname|label)`;
+var displayOnly = new RegExp(
+  String.raw`^(?:if\s*\(\s*${namedComparison.source}\s*\)\s*return\s+${displayProperty}` + String.raw`|return\s+${namedComparison.source}\s*\?\s*["'][\w .]{1,80}["']\s*:\s*${displayProperty})\s*;$`
 );
 async function releaseDeployLease(ctx, args) {
   if (!args.session_id || !isDeployCommand(args.command)) return;
@@ -30488,7 +30545,7 @@ async function captureApprovedPlan(ctx, payload) {
   }
   const firstLine = planText.split("\n").find((l) => l.trim().length > 0)?.trim() ?? "Plan";
   const title = firstLine.replace(/^#+\s*/, "").slice(0, 200) || "Plan";
-  const plansDir2 = path25.join(os18.homedir(), ".claude", "plans");
+  const plansDir2 = path25.join(os19.homedir(), ".claude", "plans");
   await fs15.mkdir(plansDir2, { recursive: true });
   let fileName = `${slugify(title)}.md`;
   let abs = path25.join(plansDir2, fileName);
@@ -30585,7 +30642,7 @@ async function completeTool(payload, signal) {
   const file2 = payload.tool_input?.file_path;
   if (!file2) return;
   const abs = path25.resolve(file2);
-  const plansDir2 = path25.join(os18.homedir(), ".claude", "plans");
+  const plansDir2 = path25.join(os19.homedir(), ".claude", "plans");
   if (!abs.startsWith(plansDir2 + path25.sep)) return;
   if (!abs.endsWith(".md")) return;
   try {

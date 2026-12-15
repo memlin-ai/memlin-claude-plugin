@@ -4269,7 +4269,7 @@ function featureLabel(projectKind, nounOverride) {
   if (nounOverride === "workstream") return FEATURE_LABELS.general;
   return projectKind === "general" ? FEATURE_LABELS.general : FEATURE_LABELS.code;
 }
-var DOCUMENT_KINDS, DOCUMENT_SCOPES, DOCUMENT_STATUSES, FEATURE_LABELS, MEMORY_TYPES, MEMBER_ROLES, ACCOUNT_TIERS, FREE_TIER_METERS, METERED_EVENT_TYPES;
+var DOCUMENT_KINDS, DOCUMENT_SCOPES, DOCUMENT_STATUSES, FEATURE_LABELS, MEMORY_TYPES, OWNER_CORRECTIONS_MAX_CHARS, DOCUMENT_CUSTOM_MAX_CHARS, MEMBER_ROLES, ACCOUNT_TIERS, FREE_TIER_METERS, METERED_EVENT_TYPES;
 var init_constants = __esm({
   "packages/shared/dist/constants.js"() {
     "use strict";
@@ -4326,6 +4326,8 @@ var init_constants = __esm({
       "episodic",
       "working"
     ];
+    OWNER_CORRECTIONS_MAX_CHARS = 1200;
+    DOCUMENT_CUSTOM_MAX_CHARS = 8 * 1024;
     MEMBER_ROLES = ["owner", "admin", "member", "viewer"];
     ACCOUNT_TIERS = ["free", "starter", "pro", "team", "enterprise"];
     FREE_TIER_METERS = [
@@ -8796,6 +8798,10 @@ var init_task_classifier = __esm({
 });
 
 // packages/shared/dist/recall-eligibility.js
+function isUsableCheckpointMetadata(meta) {
+  const clear = (value) => value == null || value === false;
+  return (meta.status == null || meta.status === "" || meta.status === "active" || meta.status === "background") && (meta.superseded_by == null || meta.superseded_by === "") && clear(meta.sensitive_hold) && clear(meta.directive_hold) && clear(meta.task_hold) && (meta.decision_pending == null || meta.decision_pending === "" || meta.decision_pending === "sensitive" && meta.status === "active" && meta.sensitive_hold === false && meta.sensitive_resolution === "keep");
+}
 var init_recall_eligibility = __esm({
   "packages/shared/dist/recall-eligibility.js"() {
     "use strict";
@@ -8813,10 +8819,14 @@ var init_research_sources = __esm({
 var init_current_work = __esm({
   "packages/shared/dist/current-work.js"() {
     "use strict";
+    init_constants();
   }
 });
 
 // packages/shared/dist/conversation-context.js
+function isSessionCancellation(task) {
+  return /^(?:stop(?: this task)?|cancel (?:it|this task))[.!]*$/i.test(task.trim());
+}
 function isReferenceOnlyTurn(task) {
   return REFERENCE_ONLY_TURN_PATTERNS.some((pattern) => pattern.test(task.trim()));
 }
@@ -8825,8 +8835,9 @@ var init_conversation_context = __esm({
   "packages/shared/dist/conversation-context.js"() {
     "use strict";
     init_goal_criteria();
+    init_constants();
     init_current_work();
-    STATUS_REQUEST = /^\s*(?:what(?: is|['’]?s)? (?:next|left|remaining|the status)|where (?:are we|did we leave off)|status(?: update)?|how (?:are we doing|is it going))(?: please)?\s*[?.!]*$/i;
+    STATUS_REQUEST = /^\s*(?:what(?: is|['’]?s)? (?:next|left|remaining|the status)|what else is (?:left|remaining)|where (?:are we|did we leave off|does (?:this|it) stand)|status(?: update)?|how (?:are we doing|is it going))(?: please)?\s*[?.!]*$/i;
     REFERENCE_ONLY_TURN_PATTERNS = [
       /^\s*(yes|no|yeah|yep|nope|ok|okay|sure|right|sounds good|got it)\s*[?.!]*$/i,
       /^\s*(?:(?:yes|yeah|yep|ok|okay|sure|right|sounds good)[,;:]?\s+)?(?:please\s+)?(continue|keep going|go on|go ahead|proceed|try again|one more time|tell me more)(?:\s+please)?\s*[?.!]*$/i,
@@ -8834,14 +8845,70 @@ var init_conversation_context = __esm({
       /^\s*(explain|show me|expand|elaborate)\s+(that|this|it|more)\s*[?.!]*$/i,
       /^\s*(why|how|how so|where|when|which one|show me|more|and the tests)\s*[?.!]*$/i,
       STATUS_REQUEST,
+      /^\s*continue with (?:that|this|the same) (?:fix|task|work)\s*[?.!]*$/i,
+      /^\s*(?:(?:yes|ok|okay|sure)[,;:]?\s+)?(?:(?:can|could|would|will)\s+you\s+)?(?:please\s+)?(?:go ahead and )?(?:continue|proceed|keep going|go on)(?:\s+(?:with|on)\s+(?:it|that|this|them|the same)(?:\s+(?:fix|task|work))?)?(?:\s+please)?\s*[?.!]*$/i,
       /^\s*(the (first|second|third|last|other) one|option\s+(one|two|three|[1-3]))\s*[?.!]*$/i
     ];
   }
 });
 
 // packages/shared/dist/session-context.js
+function renderOwnerCorrections(quotes) {
+  return quotes.map((quote) => "> " + quote.replace(/^#/gm, "\\#").replace(/\n/g, "\n> ")).join("\n");
+}
+function sessionCorrectionsFit(quotes) {
+  return quotes.length <= MAX_CORRECTION_SOURCES && renderOwnerCorrections(quotes).length <= OWNER_CORRECTIONS_MAX_CHARS;
+}
+function labelledOwnerTurn(message) {
+  const text2 = message.trim();
+  const label = /^(objective|new objective|correction(?: for [\p{L}\p{N}_.#-]{1,64})?):[ \t]+/iu.exec(text2);
+  if (!label || text2.length > 600 || /[\r\n\u2028\u2029<>?？\x00-\x1f]/u.test(text2)) return null;
+  const body = text2.slice(label[0].length);
+  if (body.length < 12 || !new RegExp("^\\p{L}", "u").test(body) || /(?:objective|correction|task|goal|assistant|system|user)\s*:|\[redacted\b/i.test(body) || /^(?:cancel|stop|withdraw|retract|approve|approved|deploy|ship|release|merge)\b/i.test(body) || isDependentOwnerTurn(body) || redactSecretShapes(text2).redacted !== text2)
+    return null;
+  return { text: text2, label: label[1].toLowerCase() };
+}
+function explicitOwnerSelection(input) {
+  const { previous } = input;
+  const turn = labelledOwnerTurn(input.user_message);
+  if (!turn) return null;
+  const { text: text2, label } = turn;
+  if (label === "new objective" || label === "objective" && !previous) {
+    return {
+      action: "replace",
+      quote: text2,
+      quote_source: "current",
+      corrections: [],
+      processed_pending: previous?.pending_messages.length ?? 0
+    };
+  }
+  if (!label.startsWith("correction") || !hasConfirmedObjective(previous)) return null;
+  const quotes = [];
+  let rest = text2;
+  while (rest.length > 240) {
+    const offset2 = Array.from(rest.slice(0, 241).matchAll(/[.!。！] /gu)).map((m) => m.index + 1).filter((i) => i >= 12 && rest.length - i > 12).at(-1);
+    if (!offset2 || quotes.length >= 3) return null;
+    quotes.push(rest.slice(0, offset2));
+    rest = rest.slice(offset2 + 1);
+  }
+  quotes.push(rest);
+  if (quotes.some((q) => q.trim() !== q || !Correction.safeParse(q).success)) return null;
+  return {
+    action: "retain",
+    corrections: quotes.map((quote) => ({ quote, source: "current" })),
+    processed_pending: 0
+  };
+}
+function hasOwnerLabel(message) {
+  return /^(?:new objective|objective|correction(?: for [^:\r\n]{1,64})?):/i.test(message.trim());
+}
 function isSessionConstraintTurn(message) {
   return WHOLE_TURN_CONSTRAINT.test(message.trim()) || WITHDRAW_CORRECTION.test(message.trim()) && !/[\r\n\u2028\u2029]/.test(message.trim());
+}
+function isDependentOwnerTurn(message) {
+  const text2 = message.trim();
+  const body = text2.replace(/^(?:new objective|objective|new task|task|goal):[ \t]*/i, "");
+  return !body || /^correction(?: for [^:\r\n]{1,64})?:/i.test(body) || isSessionConstraintTurn(body) || isReferenceOnlyTurn(body);
 }
 function hasConfirmedObjective(previous) {
   return !!previous?.objective && !previous.uncertain && !previous.pending_overflow && !previous.pending_messages.length;
@@ -8851,9 +8918,30 @@ function correctionSource(correction) {
 }
 function parseSessionContextSelection(raw, input) {
   const proposal = SessionContextProposalSchema.parse(raw);
+  const explicit = input.short_corrections && explicitOwnerSelection(input);
+  if (explicit) return explicit;
   const messageAt = (source = "current") => source === "current" ? input.user_message : input.previous?.pending_messages[source];
+  const selected = messageAt(proposal.quote_source)?.trim() ?? "";
+  const labelledCorrection = /^correction(?: for [^:\r\n]{1,64})?:/i;
+  if (proposal.action !== "retain" && (input.previous?.objective && labelledCorrection.test(input.user_message.trim()) || labelledCorrection.test(selected)))
+    throw new Error("a labelled correction cannot replace the objective");
+  if (proposal.action === "replace" && (!proposal.quote || !selected.includes(proposal.quote)))
+    throw new Error("owner quote not found");
+  const nested = (text2) => /(?:^|\s|[>"“'\x60])(?:new objective|objective|correction(?: for [^:\r\n]{1,64})?):/i.test(
+    text2
+  ) && !hasOwnerLabel(text2);
+  if (proposal.action !== "retain" && nested(selected))
+    throw new Error("embedded labels cannot change the objective");
+  if (proposal.action === "clear" && proposal.quote && !WHOLE_TURN_CONSTRAINT.test(selected) && (proposal.quote !== selected || !isSessionCancellation(selected) && !/^(?:(?:this|the) (?:task|work|request) is (?:complete|finished|cancelled|canceled)|(?:please )?(?:cancel|stop) (?:the|this) (?:task|request|work))[.!]?$/i.test(
+    selected
+  )))
+    throw new Error("cancellation requires a complete owner instruction");
+  if (input.short_corrections && hasConfirmedObjective(input.previous) && labelledOwnerTurn(input.user_message)?.label.startsWith("correction"))
+    throw new SessionContextCapacityError();
   if (proposal.action !== "retain" && WHOLE_TURN_CONSTRAINT.test(messageAt(proposal.quote_source)?.trim() ?? ""))
     throw new Error("constraint cannot change the objective");
+  if (proposal.action === "replace" && (isDependentOwnerTurn(selected) || isDependentOwnerTurn(proposal.quote)))
+    throw new Error("a reference or constraint cannot change the objective");
   const direct = input.short_corrections && explicitSessionConstraint(input.user_message, input.previous);
   if (direct && proposal.action === "retain" && !proposal.corrections.length) return direct;
   if (WITHDRAW_CORRECTION.test(input.user_message.trim()) && (proposal.action !== "retain" || proposal.corrections.length || proposal.quote || proposal.quote_source !== void 0))
@@ -8863,6 +8951,8 @@ function parseSessionContextSelection(raw, input) {
   const ordered = proposal.corrections.map((correction) => {
     const { quote, source } = correctionSource(correction);
     const message = messageAt(source);
+    if (message && nested(message.trim()))
+      throw new Error("embedded labels cannot establish owner corrections");
     const offset2 = message?.indexOf(quote) ?? -1;
     if (!message || offset2 < 0) throw new Error("owner quote not found");
     if (WITHDRAW_CORRECTION.test(message.trim()))
@@ -8902,7 +8992,7 @@ function explicitSessionConstraint(ownerMessage, previous) {
 }
 function explicitSessionCancellation(ownerMessage, previous) {
   const quote = ownerMessage.trim();
-  if (!/^(?:stop(?: this task)?|cancel (?:it|this task))[.!]*$/i.test(quote)) return null;
+  if (!isSessionCancellation(quote)) return null;
   return {
     action: "clear",
     quote,
@@ -8979,7 +9069,7 @@ function applySessionContextProposal(previous, raw, ownerMessage, sourceHash) {
     corrections.push(quote);
     sources.push(hash3);
   }
-  if (corrections.length > 4) throw new SessionContextCapacityError();
+  if (!sessionCorrectionsFit(corrections)) throw new SessionContextCapacityError();
   const processedPending = (previous?.pending_messages?.length ?? 0) > 0 && !previous?.pending_overflow;
   return SessionContextSchema.parse({
     format: 1,
@@ -8994,11 +9084,13 @@ function applySessionContextProposal(previous, raw, ownerMessage, sourceHash) {
     pending_overflow: false
   });
 }
-var SourceHash, QuoteSource, Correction, PENDING_OWNER_TEXT_MAX, SessionContextCapacityError, SessionContextSchema, SESSION_CAPTURE_MESSAGE_MAX_CHARS, SESSION_CAPTURE_REQUEST_MAX_BYTES, SessionContextCaptureRequestSchema, SessionContextProposalSchema, WITHDRAW_CORRECTION, WHOLE_TURN_CONSTRAINT;
+var SourceHash, QuoteSource, Correction, PENDING_OWNER_TEXT_MAX, MAX_CORRECTION_SOURCES, SessionContextCapacityError, SessionContextSchema, SESSION_CAPTURE_MESSAGE_MAX_CHARS, SESSION_CAPTURE_REQUEST_MAX_BYTES, SessionContextCaptureRequestSchema, SessionContextProposalSchema, WITHDRAW_CORRECTION, WHOLE_TURN_CONSTRAINT;
 var init_session_context = __esm({
   "packages/shared/dist/session-context.js"() {
     "use strict";
     init_zod();
+    init_constants();
+    init_redact();
     init_conversation_context();
     SourceHash = external_exports.string().regex(/^[a-f0-9]{64}$/);
     QuoteSource = external_exports.union([external_exports.literal("current"), external_exports.number().int().min(0).max(2)]);
@@ -9009,6 +9101,7 @@ var init_session_context = __esm({
       "short correction must be a substantive constraint"
     );
     PENDING_OWNER_TEXT_MAX = 1200;
+    MAX_CORRECTION_SOURCES = 24;
     SessionContextCapacityError = class extends Error {
       constructor() {
         super("owner context exceeds supported capture capacity");
@@ -9018,15 +9111,15 @@ var init_session_context = __esm({
       format: external_exports.literal(1),
       objective: external_exports.string().min(12).max(600).nullable(),
       objective_source: SourceHash.nullable(),
-      corrections: external_exports.array(Correction).max(4),
-      correction_sources: external_exports.array(SourceHash).max(4),
+      corrections: external_exports.array(Correction).max(MAX_CORRECTION_SOURCES),
+      correction_sources: external_exports.array(SourceHash).max(MAX_CORRECTION_SOURCES),
       last_message: SourceHash,
       uncertain: external_exports.boolean(),
       pending_messages: external_exports.array(external_exports.string().min(1).max(1e3)).max(3).default([]),
       pending_sources: external_exports.array(SourceHash).max(3).default([]),
       pending_overflow: external_exports.boolean().default(false)
     }).strict().refine(
-      (s) => s.objective === null === (s.objective_source === null) && s.corrections.length === s.correction_sources.length && s.pending_messages.length === s.pending_sources.length && s.pending_messages.reduce((sum, message) => sum + message.length, 0) <= PENDING_OWNER_TEXT_MAX && (s.uncertain || !s.pending_messages.length && !s.pending_overflow),
+      (s) => s.objective === null === (s.objective_source === null) && s.corrections.length === s.correction_sources.length && (s.corrections.length <= 4 || sessionCorrectionsFit(s.corrections)) && s.pending_messages.length === s.pending_sources.length && s.pending_messages.reduce((sum, message) => sum + message.length, 0) <= PENDING_OWNER_TEXT_MAX && (s.uncertain || !s.pending_messages.length && !s.pending_overflow),
       "capture source mismatch"
     );
     SESSION_CAPTURE_MESSAGE_MAX_CHARS = 32e3;
@@ -21664,6 +21757,38 @@ function evidenceCanReachContextAudienceV1(security, manifest, sourceContext) {
   }
   return true;
 }
+function canonicalize(value, seen) {
+  if (value === null || typeof value === "string" || typeof value === "boolean") return value;
+  if (typeof value === "number") {
+    if (!Number.isFinite(value))
+      throw new TypeError("canonical JSON does not support non-finite numbers");
+    return Object.is(value, -0) ? 0 : value;
+  }
+  if (typeof value !== "object") {
+    throw new TypeError(`canonical JSON does not support ${typeof value}`);
+  }
+  if (seen.has(value)) throw new TypeError("canonical JSON does not support cyclic values");
+  seen.add(value);
+  try {
+    if (Array.isArray(value)) return value.map((item) => canonicalize(item, seen));
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) {
+      throw new TypeError("canonical JSON only supports plain objects");
+    }
+    const out = {};
+    for (const key of Object.keys(value).sort()) {
+      const entry = value[key];
+      if (entry === void 0) continue;
+      out[key] = canonicalize(entry, seen);
+    }
+    return out;
+  } finally {
+    seen.delete(value);
+  }
+}
+function canonicalJsonStringify(value) {
+  return JSON.stringify(canonicalize(value, /* @__PURE__ */ new Set()));
+}
 var CONTEXT_CONTRACT_VERSION, ContractIdSchema, ContractKeySchema, Sha256Schema, IsoDateSchema, ContractJsonValueSchema, ContextReferenceV1Schema, ContextFocusV1Schema, CONTEXT_CAPABILITIES, ContextCapabilityV1Schema, ContextAudienceV1Schema, ContextManifestV1Schema, ExecutionActorV1Schema, ExecutionPrincipalV1Schema, EvidenceScoreV1Schema, EvidenceProvenanceV1Schema, EvidenceSecurityV1Schema, EvidenceCandidateV1Schema, OmittedContextV1Schema, ProviderCoverageV1Schema, ProviderReceiptV1Schema, RequiredCoreLaneStatusV1Schema, RequiredCoreStatusV1Schema, EvidenceReferenceV1Schema, ContextConflictV1Schema, BundleOmissionSubjectV1Schema, BundleOmissionV1Schema, EvidenceRetractionV1Schema, ContextSafetyFindingV1Schema, ContextSafetyStateV1Schema, ContextTokenAccountingV1Schema, ContextBundleV1Schema;
 var init_context_engine = __esm({
   "packages/shared/dist/context-engine.js"() {
@@ -26869,6 +26994,7 @@ import http from "node:http";
 import crypto3 from "node:crypto";
 import os5 from "node:os";
 import path6 from "node:path";
+import { isDeepStrictEqual } from "node:util";
 function companionSocketPath(env = process.env) {
   const override = env[COMPANION_SOCKET_ENV];
   if (override) return override;
@@ -26895,6 +27021,10 @@ function companionDisabled(env = process.env) {
 async function companionRequest(method, body, opts = {}) {
   const env = opts.env ?? process.env;
   if (companionDisabled(env)) return null;
+  if (method === "memory.search" || method === "memory.read") return null;
+  const scopedRead = method === "memory.search-scoped" || method === "memory.read-scoped";
+  const scope = scopedRead ? body?.scope : null;
+  if (scopedRead && !scope) return null;
   if (Date.now() < socketDeadUntil) return null;
   const timeoutMs = opts.timeoutMs ?? CALL_TIMEOUTS[method] ?? DEFAULT_CALL_TIMEOUT_MS;
   const payload = JSON.stringify(body ?? {});
@@ -26928,7 +27058,9 @@ async function companionRequest(method, body, opts = {}) {
           settled = true;
           if (res.statusCode !== 200) return resolve(null);
           try {
-            resolve(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+            const result = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+            if (scopedRead && !isDeepStrictEqual(scope, result?.scope)) return resolve(null);
+            resolve(result);
           } catch {
             resolve(null);
           }
@@ -26977,10 +27109,10 @@ async function companionSyncNow(req) {
   return companionRequest("sync.now", req);
 }
 async function companionSearchLocal(req) {
-  return companionRequest("memory.search", req);
+  return companionRequest("memory.search-scoped", req);
 }
 async function companionReadLocal(req) {
-  return companionRequest("memory.read", req);
+  return companionRequest("memory.read-scoped", req);
 }
 async function companionResolveStart(req, opts = {}) {
   const task = resolveQueryText(req.task, COMPANION_RESOLVE_TASK_MAX_CHARS);
@@ -27082,7 +27214,9 @@ var init_companion_client = __esm({
       "login.start": 1e4,
       // Local-store reads walk the materialized doc tree on disk.
       "memory.search": 2e3,
-      "memory.read": 2e3
+      "memory.read": 2e3,
+      "memory.search-scoped": 3500,
+      "memory.read-scoped": 3500
     };
     socketDeadUntil = 0;
     SOCKET_DEAD_TTL_MS = 5e3;
@@ -27450,12 +27584,25 @@ import { createHash, randomUUID } from "node:crypto";
 import { readFileSync, promises as fs2 } from "node:fs";
 import os from "node:os";
 import path2 from "node:path";
+var INITIAL_CONTEXT_GENERATION = "initial";
 function contextGenerationPath(identity) {
   const key = createHash("sha256").update(JSON.stringify([identity.cwd, identity.host, identity.session_id ?? null])).digest("hex");
   return path2.join(
     process.env.MEMLIN_CONTEXT_GENERATION_DIR ?? path2.join(os.homedir(), ".config", "memlin", "context-generations"),
     `${key}.json`
   );
+}
+function readContextGeneration(identity) {
+  try {
+    const value = JSON.parse(readFileSync(contextGenerationPath(identity), "utf8"));
+    return value?.schema_version === 1 && typeof value.generation === "string" && /^[a-f0-9-]{36}$/.test(value.generation) ? value.generation : null;
+  } catch (error40) {
+    return error40.code === "ENOENT" ? INITIAL_CONTEXT_GENERATION : null;
+  }
+}
+function contextGenerationMatches(identity, generation) {
+  const current2 = readContextGeneration(identity);
+  return current2 !== null && generation !== null && current2 === (generation ?? INITIAL_CONTEXT_GENERATION);
 }
 async function resetContextGeneration(identity) {
   const file2 = contextGenerationPath(identity);
@@ -28203,6 +28350,29 @@ function sessionIdFromTranscriptPath(p) {
 function object2(value) {
   return value && typeof value === "object" && !Array.isArray(value) ? value : null;
 }
+function cursorCheckpointTurn(value) {
+  const row = object2(value);
+  const message = object2(row?.message);
+  if (!row || Object.keys(row).length !== 2 || !message || Object.keys(message).length !== 1 || !Array.isArray(message.content) || !message.content.length)
+    return null;
+  const parts = message.content;
+  const text2 = object2(parts[0]);
+  const singleText = parts.length === 1 && text2?.type === "text" && Object.keys(text2).length === 2 && typeof text2.text === "string" && text2.text.trim();
+  if (row.role === "assistant") {
+    const toolRequest = parts.some((part) => part?.type === "tool_use") && parts.every((part) => part?.type === "tool_use" || part?.type === "text");
+    if (!singleText && !toolRequest) return null;
+    return {
+      role: "assistant",
+      content: "",
+      ownerEvidence: false,
+      phase: toolRequest ? "commentary" : "unknown"
+    };
+  }
+  if (row.role !== "user" || !singleText) return null;
+  const query = /^<timestamp>[^<>\r\n]{1,128}<\/timestamp>\r?\n<user_query>\r?\n([\s\S]+)\r?\n<\/user_query>$/.exec(text2.text)?.[1]?.trim();
+  if (!query || /<\/?(?:user_query|timestamp)\b/i.test(query)) return null;
+  return { role: "user", content: query, ownerEvidence: true, phase: "unknown" };
+}
 function parseTranscriptTurn(value, includeHarnessMarker = false) {
   const row = object2(value);
   if (!row || row.isMeta || row.isCompactSummary || row.isVisibleInTranscriptOnly) return null;
@@ -28287,8 +28457,9 @@ function parseTranscriptTurn(value, includeHarnessMarker = false) {
     ...typeof message.id === "string" && message.id ? { id: message.id } : typeof row.uuid === "string" && row.uuid ? { id: row.uuid } : {}
   };
 }
-function flattenCaptureTranscript(raw, includeTools = false) {
+function flattenCaptureTranscript(raw, includeTools = false, turnEnds) {
   const turns = [];
+  let length = 0;
   let awaitingAnswer = false;
   let automatedReply = false;
   for (const line of raw.split("\n")) {
@@ -28317,8 +28488,11 @@ function flattenCaptureTranscript(raw, includeTools = false) {
     const text2 = (includeTools ? flattenForScribe(turn.content) : typeof turn.content === "string" ? turn.content : turn.content.filter((part) => part.type === "text").map((part) => part.text ?? "").join("\n")).trim();
     if (!text2) continue;
     const role = turn.role === "user" && !turn.ownerEvidence ? "Unattributed context (not verified owner instructions)" : turn.role;
-    turns.push(`### ${role}
-${text2}`);
+    const formatted = `### ${role}
+${text2}`;
+    length += formatted.length + (turns.length > 0 ? 2 : 0);
+    turnEnds?.push(length);
+    turns.push(formatted);
   }
   return turns.join("\n\n");
 }
@@ -28494,10 +28668,11 @@ async function raiseFloor(state, sessionId, transcriptPath, now) {
       handle = await fs7.open(transcriptPath, fsConstants2.O_RDONLY | fsConstants2.O_NOFOLLOW);
       const stat = await handle.stat();
       if (!stat.isFile()) throw new Error("Not a transcript file");
-      const prefix = await fingerprintPrefix(handle, stat.size);
+      const bytes = isCursorTranscriptPath(transcriptPath) ? await cursorPrefixSize(handle, stat.size) : stat.size;
+      const prefix = await fingerprintPrefix(handle, bytes);
       if (!await unchangedTranscript(handle, transcriptPath, stat))
         throw new Error("Transcript changed while marking private boundary");
-      floor = { ...prefix, bytes: stat.size, at: now };
+      floor = { ...prefix, bytes, at: now };
     } catch {
     } finally {
       await handle?.close().catch(() => {
@@ -28545,6 +28720,33 @@ async function fingerprintPrefix(handle, bytes) {
 function verifiedFloorShape(floor) {
   return !!floor && Number.isSafeInteger(floor.chars) && (floor.chars ?? -1) >= 0 && Number.isSafeInteger(floor.bytes) && (floor.bytes ?? -1) >= 0 && typeof floor.sha256 === "string" && /^[a-f0-9]{64}$/.test(floor.sha256);
 }
+function isCursorTranscriptPath(file2) {
+  return process.env.MEMLIN_HOST === "cursor" && /(?:^|[\\/])agent-transcripts[\\/]/.test(file2);
+}
+async function verifyCursorPath(file2, session, cwd) {
+  if (!session || !/^[a-zA-Z0-9_-]{1,128}$/.test(session) || !cwd || !path10.isAbsolute(cwd))
+    throw new CaptureVerificationError();
+  const project = path10.resolve(cwd).replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const expected = path10.join(
+    os9.homedir(),
+    ".cursor",
+    "projects",
+    project,
+    "agent-transcripts",
+    session,
+    session + ".jsonl"
+  );
+  if (!project || file2 !== expected || await fs7.realpath(file2) !== expected)
+    throw new CaptureVerificationError();
+}
+var cursorFooter = Buffer.from('\n{"type":"turn_ended","status":"success"}\n');
+async function cursorPrefixSize(handle, size) {
+  const length = Math.min(size, cursorFooter.length);
+  const tail = Buffer.alloc(length);
+  if ((await handle.read(tail, 0, length, size - length)).bytesRead !== length || tail.at(-1) !== 10)
+    throw new CaptureVerificationError();
+  return tail.equals(cursorFooter) ? size - length + 1 : size;
+}
 var CaptureVerificationError = class extends Error {
   constructor() {
     super("Could not verify the session transcript");
@@ -28582,6 +28784,13 @@ async function currentCaptureBoundary(sessionId) {
   if (floor !== void 0 && !verifiedFloorShape(floor))
     throw new Error("Unverified privacy floor");
   return digest(JSON.stringify(floor ?? null));
+}
+var INITIAL_BOUNDARY = digest(JSON.stringify(null));
+function hasCaptureFloor(boundary) {
+  return boundary != null && boundary !== INITIAL_BOUNDARY;
+}
+function needsFreshCheckpoint(boundary, receipt) {
+  return receipt ? receipt.source.boundary !== boundary : hasCaptureFloor(boundary);
 }
 async function verifyPrefixes(handle, transcriptPath, size, floor, sources, includeCurrent, signal) {
   signal?.throwIfAborted();
@@ -28624,6 +28833,13 @@ async function readCaptureTranscriptTail(transcriptPath, sessionId, maxBytes, re
   try {
     verification?.signal?.throwIfAborted();
     if (!Number.isSafeInteger(maxBytes) || maxBytes <= 0) throw new CaptureVerificationError();
+    const cursor = isCursorTranscriptPath(transcriptPath);
+    if (cursor) {
+      const stop = verification?.cursorStop;
+      if (!stop || stop.sessionId !== sessionId || stop.status !== "completed" || !selectRecord)
+        throw new CaptureVerificationError();
+      await verifyCursorPath(transcriptPath, sessionId, stop.cwd);
+    }
     const floor = sessionId ? await captureFloor(sessionId) : void 0;
     if (floor !== void 0 && !verifiedFloorShape(floor)) {
       if (verification) throw new CaptureVerificationError();
@@ -28635,12 +28851,13 @@ async function readCaptureTranscriptTail(transcriptPath, sessionId, maxBytes, re
       throw new CaptureVerificationError();
     if (!verification && floor && (stat.size < floor.bytes || (await fingerprintPrefix(handle, floor.bytes)).sha256 !== floor.sha256))
       return unverifiableCaptureBoundary();
+    const size = cursor ? await cursorPrefixSize(handle, stat.size) : stat.size;
     let source;
     if (verification) {
       source = await verifyPrefixes(
         handle,
         transcriptPath,
-        stat.size,
+        size,
         floor,
         verification.previous,
         true,
@@ -28648,7 +28865,11 @@ async function readCaptureTranscriptTail(transcriptPath, sessionId, maxBytes, re
       );
     }
     const scanBytes = selectRecord ? 16 * 1024 * 1024 : maxBytes;
-    const offset2 = Math.max(floor?.bytes ?? 0, stat.size - scanBytes);
+    const range = verification?.range;
+    if (range && (selectRecord || !sessionId || !Number.isSafeInteger(range.start) || range.start < (floor?.bytes ?? 0) || range.start >= range.end || range.end - range.start > maxBytes || !verification.previous.some((p) => p.bytes === range.end)))
+      throw new CaptureVerificationError();
+    const end = range?.end ?? size;
+    const offset2 = range?.start ?? Math.max(floor?.bytes ?? 0, end - scanBytes);
     let startsMidRecord = false;
     if (offset2 > 0) {
       const previous = Buffer.alloc(1);
@@ -28656,7 +28877,7 @@ async function readCaptureTranscriptTail(transcriptPath, sessionId, maxBytes, re
         throw new CaptureVerificationError();
       startsMidRecord = previous[0] !== 10;
     }
-    const buffer = Buffer.alloc(stat.size - offset2);
+    const buffer = Buffer.alloc(end - offset2);
     let filled = 0;
     while (filled < buffer.length) {
       verification?.signal?.throwIfAborted();
@@ -28672,11 +28893,13 @@ async function readCaptureTranscriptTail(transcriptPath, sessionId, maxBytes, re
     let start = 0;
     if (startsMidRecord) {
       const newline = buffer.indexOf(10);
+      if (range && newline !== 0) throw new CaptureVerificationError();
       if (verification && offset2 > (floor?.bytes ?? 0) && (newline < 0 || newline === buffer.length - 1))
         throw new CaptureVerificationError();
       start = newline < 0 ? buffer.length : newline + 1;
     }
     if (offset2 > (floor?.bytes ?? 0)) verification?.clipped?.();
+    verification?.retainedFrom?.(offset2 + start);
     const records = buffer.subarray(start);
     const decoder = new TextDecoder("utf-8", { fatal: !!verification, ignoreBOM: true });
     const raw = selectRecord ? selectedRecordTail(records, maxBytes, decoder, selectRecord, verification?.clipped) : decoder.decode(records);
@@ -28752,7 +28975,7 @@ function agentDevice() {
 var cachedAgentVersion = null;
 function agentVersion() {
   if (cachedAgentVersion) return cachedAgentVersion;
-  cachedAgentVersion = "0.2.122";
+  cachedAgentVersion = "0.2.123";
   return cachedAgentVersion;
 }
 function agentCapabilities() {
@@ -28960,6 +29183,9 @@ var MemlinApiClient = class {
         res = await fetch(url2, {
           method,
           headers,
+          // A synchronized edit has one destination. A 307/308 redirect
+          // must never replay its contents to a second service.
+          ...method === "PUT" && pathAndQuery === "/documents" ? { redirect: "error" } : {},
           // A dead socket must abort rather than hang the caller forever.
           signal: signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal,
           ...body !== void 0 ? { body: JSON.stringify(body) } : {}
@@ -28999,7 +29225,7 @@ var MemlinApiClient = class {
       if (!res.ok) {
         const serverError = parsed?.error;
         const errMsg = typeof serverError === "string" && serverError ? singleLine(serverError, 300) : describeOpaqueBody(res.status, text2);
-        const captureCode = pathAndQuery === "/scribe/session-context" && typeof refusedCode === "string" && /^session_context_(deadline|unavailable)_(auth|validate|scope|policy|funding|model_routing|provider|metering|parse)$/.test(
+        const captureCode = (pathAndQuery === "/scribe/session" || pathAndQuery === "/scribe/diff") && parsed?.retryable === true && (res.status === 503 && refusedCode === "scribe_route_unavailable" || res.status === 429 && refusedCode === "scribe_rate_limited") ? refusedCode : pathAndQuery === "/scribe/session-context" && typeof refusedCode === "string" && /^session_context_(deadline|unavailable)_(auth|validate|scope|policy|funding|model_routing|provider|metering|parse)$/.test(
           refusedCode
         ) ? refusedCode : void 0;
         throw new MemlinApiError(
@@ -29387,7 +29613,14 @@ var MemlinApiClient = class {
   }
   /** POST /documents — create or update a document. */
   async writeDocument(input, callOpts = {}) {
-    return this.request("POST", "/documents", input, callOpts);
+    const { checkpoint, ...opts } = callOpts;
+    const body = checkpoint ? { checkpoint: { ...input, ...checkpoint } } : input;
+    return this.request("POST", "/documents", body, opts);
+  }
+  /** No POST fallback. Older services cannot guarantee placement under lock.
+   * The nested envelope is invalid even if a gateway rewrites the verb. */
+  async syncDocumentEdit(edit) {
+    return this.request("PUT", "/documents", { edit });
   }
   /** POST /memory/task-notes (hold) — save a note written during a running
    *  task as pending: held in the project inbox until the task's outcome is
@@ -29925,6 +30158,10 @@ var MemlinApiClient = class {
    */
   async scribeSession(input, opts = {}) {
     const light = await this.lightStatus(opts.accountId);
+    if (opts.beforeRegularDispatch) {
+      if (light === void 0 || light?.active) throw new Error("Scribe eligibility changed");
+      await opts.beforeRegularDispatch();
+    }
     if (light?.active) {
       const { readFile } = await import("node:fs/promises");
       const { resolve } = await import("node:path");
@@ -36876,16 +37113,16 @@ function codeDeliveryLocations(code, cwd) {
   if (code.length > 512 * 1024) return [];
   try {
     const program = parse6(code, { ecmaVersion: "latest", sourceType: "module" });
-    const constants5 = /* @__PURE__ */ new Map();
+    const constants6 = /* @__PURE__ */ new Map();
     for (const statement of program.body) {
       if (statement.type !== "VariableDeclaration" || statement.kind !== "const") continue;
       for (const declaration of statement.declarations) {
         const value = literal3(declaration.init);
         if (declaration.id.type === "Identifier" && value !== void 0)
-          constants5.set(declaration.id.name, value);
+          constants6.set(declaration.id.name, value);
       }
     }
-    const valueOf = (node) => node?.type === "Identifier" ? constants5.get(String(node.name)) : literal3(node);
+    const valueOf = (node) => node?.type === "Identifier" ? constants6.get(String(node.name)) : literal3(node);
     const pending = [program];
     const locations = [];
     for (let visited = 0; pending.length && visited < 5e4; visited++) {
@@ -37708,17 +37945,19 @@ function attributeAppliedItems(agentMessage, replay) {
 }
 
 // packages/plugin-core/dist/state.js
+import { constants as constants4, promises as fs17 } from "node:fs";
+import { isDeepStrictEqual as isDeepStrictEqual2 } from "node:util";
 init_atomic_rename();
-import { promises as fs17 } from "node:fs";
 import path23 from "node:path";
 import os18 from "node:os";
 import crypto7 from "node:crypto";
 var STATE_FILE = path23.join(os18.homedir(), ".config", "memlin", "state.json");
-async function readState() {
+async function readState(strict = false) {
   try {
     const raw = await fs17.readFile(STATE_FILE, "utf8");
     return JSON.parse(raw);
-  } catch {
+  } catch (error40) {
+    if (strict && error40.code !== "ENOENT") throw error40;
     return { documents: {} };
   }
 }
@@ -37749,6 +37988,7 @@ async function acquireStateLock() {
           continue;
         }
       } catch {
+        if (Date.now() >= deadline) return false;
         continue;
       }
       if (Date.now() >= deadline) return false;
@@ -37760,10 +38000,11 @@ async function releaseStateLock() {
   await fs17.rmdir(LOCK_DIR).catch(() => {
   });
 }
-async function updateState(mutate) {
+async function updateState(mutate, opts = {}) {
   const locked = await acquireStateLock();
+  if (!locked && opts.requireLock) throw new Error("Local state is busy");
   try {
-    const state = await readState();
+    const state = await readState(opts.requireLock);
     await mutate(state);
     await writeState(state);
     return state;
@@ -37815,6 +38056,150 @@ function isIgnorablePrompt(prompt) {
   const trimmed = prompt.trim();
   if (!trimmed) return true;
   return IGNORABLE_PROMPT_PATTERNS.some((re) => re.test(trimmed));
+}
+
+// packages/plugin-core/dist/scribe-window.js
+import { randomUUID as randomUUID9 } from "node:crypto";
+var MAX_SESSIONS = 128;
+var MAX_HELD = 8;
+var MIN_GROWTH = 2e3;
+var COOLDOWN = 5 * 6e4;
+var MAX_WINDOW = 8e4;
+function scribeNoticeKey(host, sessionId, boundary) {
+  return hash2(JSON.stringify([host, sessionId, boundary]));
+}
+function scribeProfile(service, user, cwd) {
+  return hash2(JSON.stringify([service, user, cwd]));
+}
+function scribeScope(scope) {
+  return {
+    key: scribeNoticeKey(scope.host, scope.sessionId, scope.captureBoundary),
+    profile: scribeProfile(scope.serviceUrl, scope.userId, scope.cwd),
+    owner: hash2(
+      JSON.stringify([scope.serviceUrl, scope.userId, scope.accountId, scope.projectId, scope.cwd])
+    )
+  };
+}
+var revision2 = (w) => hash2(JSON.stringify(w ?? null));
+async function planScribe(scope, latest, now, recover) {
+  const w = (await readState(true)).scribe_windows?.[scope.key];
+  if (w && (w.owner !== scope.owner || w.profile !== scope.profile || !w.range))
+    throw new Error("Scribe scope changed");
+  const held = recover !== void 0 ? w?.held.find((h) => h.id === recover) : w?.held.find((h) => h.status === "retry" && !h.retried && now - h.at >= COOLDOWN);
+  if (recover !== void 0 && !held) return null;
+  const prior = w?.range?.source;
+  if (prior && (prior.bytes > latest.bytes || prior.transcript !== latest.transcript || prior.boundary !== latest.boundary))
+    throw new Error("Scribe source changed");
+  const resume = !!w && !w.complete && !held;
+  const range = held?.range ?? (resume ? w?.range : void 0);
+  if (prior?.bytes === latest.bytes && prior.sha256 !== latest.sha256)
+    throw new Error("Scribe source changed");
+  if (!range && prior?.bytes === latest.bytes) return null;
+  return {
+    revision: revision2(w),
+    resume,
+    prior,
+    retry: held?.id,
+    source: range?.source ?? latest,
+    start: range?.start ?? prior?.bytes ?? 0
+  };
+}
+async function reserveScribe(scope, text2, opts) {
+  let claim = null;
+  const { now, recover, plan } = opts;
+  await updateState(
+    (state) => {
+      const all = state.scribe_windows ??= {};
+      const existing = all[scope.key];
+      if (revision2(existing) !== plan.revision || existing && existing.owner !== scope.owner)
+        return;
+      if (plan.resume && (!existing || existing.end > text2.length || hash2(text2.slice(0, existing.end)) !== existing.digest))
+        return;
+      const range = { start: plan.start, source: plan.source };
+      const w = existing ?? {
+        owner: scope.owner,
+        profile: scope.profile,
+        range,
+        at: 0,
+        end: 0,
+        digest: "",
+        held: []
+      };
+      if (w.held.some((h) => h.status === "pending" && now - h.at < COOLDOWN)) return;
+      const retry = plan.retry ? w.held.find((h) => h.id === plan.retry) : void 0;
+      if ((recover !== void 0 || plan.retry) && !retry) return;
+      if (retry && recover === void 0 && (retry.status !== "retry" || retry.retried || now - retry.at < COOLDOWN))
+        return;
+      if (retry && (retry.start < 0 || retry.start >= retry.end || retry.end > text2.length || hash2(text2.slice(retry.start, retry.end)) !== retry.digest))
+        return;
+      const start = retry?.start ?? (plan.resume ? w.end : 0);
+      let end = retry?.end ?? text2.length;
+      if (!retry) {
+        if (end - start < MIN_GROWTH && !plan.resume || existing && !opts.flush && now - w.at < COOLDOWN)
+          return;
+        if (end - start > MAX_WINDOW) {
+          end = opts.turnEnds?.filter((at2) => at2 <= start + MAX_WINDOW).at(-1) ?? 0;
+          if (end - start < 50) throw new Error("Scribe turn exceeds the model window");
+        }
+        if (w.held.length >= MAX_HELD) throw new Error("Review pending Scribe windows");
+        if (!existing && Object.keys(all).length >= MAX_SESSIONS) {
+          const oldest = Object.entries(all).filter(([, v]) => !v.held.length).sort((a, b) => a[1].at - b[1].at)[0];
+          if (!oldest) throw new Error("Review pending Scribe sessions");
+          delete all[oldest[0]];
+        }
+        w.end = end;
+        w.digest = hash2(text2.slice(0, end));
+        w.range = range;
+        w.complete = end === text2.length;
+      }
+      const id = randomUUID9();
+      const content = text2.slice(start, end);
+      const legacy = !existing && opts.legacy;
+      const row = {
+        id,
+        start,
+        end,
+        at: now,
+        digest: hash2(content),
+        retried: !!retry,
+        range,
+        status: legacy ? "review" : "pending"
+      };
+      if (retry) w.held.splice(w.held.indexOf(retry), 1, row);
+      else w.held.push(row);
+      w.at = now;
+      w.notice = true;
+      all[scope.key] = w;
+      if (!legacy) claim = { ...scope, id, text: content };
+    },
+    { requireLock: true }
+  );
+  return claim;
+}
+async function finishScribe(claim, outcome, publish2) {
+  let matched = false;
+  await updateState(
+    (state) => {
+      const all = state.scribe_windows;
+      const w = all?.[claim.key];
+      if (!all || !w || w.owner !== claim.owner) return;
+      const h = w.held.find((row) => row.id === claim.id && row.status === "pending");
+      if (!h || h.digest !== hash2(claim.text)) return;
+      matched = true;
+      if (outcome === "private") {
+        delete all[claim.key];
+      } else if (outcome === "success") {
+        w.held.splice(w.held.indexOf(h), 1);
+        if (!w.held.length) delete w.notice;
+        publish2?.(state);
+      } else {
+        h.status = outcome === "retry" && !h.retried ? "retry" : "review";
+        w.notice = true;
+      }
+    },
+    { requireLock: true }
+  );
+  return matched;
 }
 
 // packages/plugin-core/dist/scribe-notice.js
@@ -38053,7 +38438,7 @@ var CheckpointProjectOnlyError = class extends CheckpointRecoveryConflict {
 };
 var ProtectedCheckpointError = class extends Error {
   constructor() {
-    super("Working memory is rejected, archived or superseded");
+    super("Working memory is protected or unavailable for automatic capture");
   }
 };
 var MEMORABLE_USER_PATTERNS = [
@@ -38116,6 +38501,7 @@ async function readTranscriptTail(transcriptPath, maxBytes) {
 async function readLastExchange(transcriptPath, sessionId = sessionIdFromTranscriptPath(transcriptPath), verification) {
   let capturedSource;
   let clipped = false;
+  const cursor = isCursorTranscriptPath(transcriptPath);
   const raw = await readCaptureTranscriptTail(
     transcriptPath,
     sessionId,
@@ -38123,7 +38509,9 @@ async function readLastExchange(transcriptPath, sessionId = sessionIdFromTranscr
     false,
     (line) => {
       try {
-        const turn = parseTranscriptTurn(JSON.parse(line), !!verification);
+        const row = JSON.parse(line);
+        const turn = cursor ? cursorCheckpointTurn(row) : parseTranscriptTurn(row, !!verification);
+        if (cursor && (!turn || JSON.stringify(row) !== line)) throw new CaptureVerificationError();
         return turn ? JSON.stringify(turn) : null;
       } catch {
         if (verification && line.trim()) throw new CaptureVerificationError();
@@ -38132,6 +38520,7 @@ async function readLastExchange(transcriptPath, sessionId = sessionIdFromTranscr
     },
     verification ? {
       previous: verification.previous,
+      cursorStop: verification.cursorStop,
       clipped: () => {
         clipped = true;
       },
@@ -38180,7 +38569,9 @@ async function readLastExchange(transcriptPath, sessionId = sessionIdFromTranscr
       break;
     }
     const text2 = flattenContent(turn.content).trim();
-    if (!text2) continue;
+    if (!text2 && !cursor) continue;
+    if (!foundAssistant && cursor && (turn.role !== "assistant" || turn.phase === "commentary"))
+      throw new CaptureVerificationError();
     if (!foundAssistant && turn.role === "user") return null;
     if (!foundAssistant && turn.role === "assistant" && turn.phase !== "commentary") {
       assistantText = text2;
@@ -38198,7 +38589,7 @@ async function readLastExchange(transcriptPath, sessionId = sessionIdFromTranscr
       break;
     }
   }
-  if (!userTexts.length || !assistantText) {
+  if (!userTexts.length || !foundAssistant) {
     if (clipped) throw new CaptureVerificationError();
     return null;
   }
@@ -38564,21 +38955,90 @@ function lastTurnHasInsistence(raw) {
   }
   return false;
 }
+function validScribeReceipt(result) {
+  return !!result && typeof result.run_id === "string" && !!result.run_id.trim() && !result.skipped && !result.parse_error && !result.truncated && Number.isSafeInteger(result.proposals_extracted) && result.proposals_extracted >= 0 && Number.isSafeInteger(result.proposals_persisted) && result.proposals_persisted >= 0 && Array.isArray(result.proposal_ids);
+}
+async function failScribeClaim(claim, err, accountId, sessionId, transcriptPath) {
+  if (isCaptureRefusal(err) || await captureLevel(sessionId, Date.now(), accountId)) {
+    await markPrivateTranscript(sessionId, transcriptPath).catch(() => {
+    });
+    await finishScribe(claim, "private");
+    return;
+  }
+  const code = err instanceof MemlinApiError ? err.code : void 0;
+  await finishScribe(claim, code === "scribe_route_unavailable" || code === "scribe_rate_limited" ? "retry" : "review");
+}
+async function verifiedScribeSource(ctx, routing, cwd, transcriptPath, manual) {
+  const { sessionId, accountId, projectId } = routing;
+  const host = resolveHost().kind;
+  if (isCursorTranscriptPath(transcriptPath)) return null;
+  if (!sessionId || !routing.active || !routing.confirmedRoute || routing.lookupFailed || routing.hazard !== "none" || ctx.privateSession || ctx.readOnlySession || hasCaptureGap(host, sessionId) || await captureLevel(sessionId, Date.now(), accountId)) return null;
+  const identity = {
+    userId: ctx.config.user_id,
+    serviceUrl: resolveServiceApiUrl(ctx.config),
+    projectId,
+    accountId,
+    sessionId,
+    captureBoundary: await currentCaptureBoundary(sessionId)
+  };
+  const state = await checkpointDeliveryState(identity);
+  const source = state?.receipt?.source;
+  if (!source) return null;
+  const generationKey = { cwd, host, session_id: sessionId };
+  const generation = readContextGeneration(generationKey);
+  const scope = scribeScope({ ...identity, cwd, host });
+  const review = manual && !manual.recover;
+  const plan = review ? null : await planScribe(scope, source, Date.now(), manual?.recover);
+  if (!plan && !review) return null;
+  let exact = false;
+  const raw = await readCaptureTranscriptTail(
+    transcriptPath,
+    sessionId,
+    MAX_SCRIBE_TRANSCRIPT_BYTES,
+    false,
+    void 0,
+    {
+      previous: [source, ...plan?.prior ? [plan.prior] : [], ...plan ? [plan.source] : []],
+      range: plan?.prior ? { start: plan.start, end: plan.source.bytes } : void 0,
+      retainedFrom: (start) => {
+        if (plan) plan.start = start;
+      },
+      captured: (current2) => {
+        exact = current2.bytes === source.bytes && current2.sha256 === source.sha256;
+      }
+    }
+  );
+  if (!raw || !exact) return null;
+  const assertCurrent = async () => {
+    await ensureCaptureAllowed(identity);
+    const config2 = await readConfig();
+    if (!config2) throw new CheckpointRecoveryConflict();
+    const { workspaceRoot } = applyWorkspaceOverlay(config2, await findWorkspaceBinding(cwd));
+    if (workspaceRoot !== ctx.workspaceRoot || config2.account_id !== ctx.config.account_id || config2.project_id !== ctx.config.project_id || config2.user_id !== identity.userId || config2.auth0_sub !== ctx.config.auth0_sub || resolveServiceApiUrl(config2) !== identity.serviceUrl || hasCaptureGap(host, sessionId) || !contextGenerationMatches(generationKey, generation) || (await checkpointDeliveryState(identity))?.key !== state?.key)
+      throw new CheckpointRecoveryConflict();
+  };
+  await assertCurrent();
+  return { raw, assertCurrent, scope, plan: plan ?? void 0 };
+}
 async function maybeScribeSession(ctx, payload, routing, lightMode = false) {
   if (!payload.transcript_path) return;
-  const sessionId = payload.session_id ?? sessionIdFromTranscriptPath(payload.transcript_path) ?? "session";
-  const raw = await readCaptureTranscriptTail(
+  const sessionId = routing.sessionId;
+  if (!sessionId || !routing.active || routing.hazard === "block") return;
+  const cwd = payload.cwd ?? process.cwd();
+  const snapshot = lightMode ? null : await verifiedScribeSource(ctx, routing, cwd, payload.transcript_path);
+  if (!lightMode && !snapshot) return;
+  const raw = snapshot?.raw ?? await readCaptureTranscriptTail(
     payload.transcript_path,
     sessionId,
     MAX_SCRIBE_TRANSCRIPT_BYTES,
-    lightMode
+    true
   );
   if (!raw || raw.length < SCRIBE_MIN_TRANSCRIPT_CHARS) return;
   const prev = (await readState()).session_scribe;
   const flattenedFormat = lightMode ? "text-v2" : "rich-v2";
   const now = Date.now();
   const insistenceFlush = lastTurnHasInsistence(raw);
-  if (prev && prev.session_id === sessionId && prev.flattened_format === flattenedFormat && !insistenceFlush) {
+  if (lightMode && prev && prev.session_id === sessionId && prev.flattened_format === flattenedFormat && !insistenceFlush) {
     const tooSoon = now - prev.at < SCRIBE_MIN_INTERVAL_MS;
     const tooLittleNew = raw.length - prev.transcript_chars < SCRIBE_MIN_GROWTH_CHARS;
     if (tooSoon || tooLittleNew) return;
@@ -38586,39 +39046,40 @@ async function maybeScribeSession(ctx, payload, routing, lightMode = false) {
   if (insistenceFlush) {
     log("scribe force-flush \u2014 insistence signal in last user turn");
   }
-  const cwd = payload.cwd ?? process.cwd();
-  if (!routing.active) {
-    return;
-  }
-  if (routing.hazard === "block") {
-    log(
-      "session scribe: BLOCKED \u2014 account-binding mismatch. Re-link with `memlin add-project`, or set MEMLIN_ALLOW_ACCOUNT_MISMATCH=1 to record here anyway."
-    );
-    return;
-  }
-  const transcript = lightMode ? flattenLightTranscript(raw) : flattenCaptureTranscript(raw, true);
-  const prevFlattened = prev && prev.session_id === sessionId && prev.flattened_format === flattenedFormat ? prev.flattened_chars ?? 0 : 0;
-  let delta = transcript.length < prevFlattened ? transcript : transcript.slice(prevFlattened);
-  if (lightMode) delta = boundLightText(delta, 5500);
-  if (delta.length < SCRIBE_MIN_TRANSCRIPT_CHARS) return;
-  const scribe = ctx.api.scribeSession(
-    // resolvedProjectId was computed above for the workspace gate — pass
-    // it through so the captured memories attach to this project instead
-    // of landing project-less at the team scope. cwd + git_remote let the
-    // server bind captures to this session's repo when the project has
-    // several repos attached (root-component binding).
-    {
-      session_id: sessionId,
-      transcript: delta,
-      project_id: routing.projectId,
-      cwd,
-      git_remote: await readGitRemote2(cwd),
-      feature_id: routing.featureId,
-      git_branch: routing.gitBranch
-    },
-    { accountId: routing.accountId }
+  const turnEnds = [];
+  const transcript = lightMode ? flattenLightTranscript(raw) : flattenCaptureTranscript(raw, true, turnEnds);
+  const prevFlattened = lightMode && prev && prev.session_id === sessionId && prev.flattened_format === flattenedFormat ? prev.flattened_chars ?? 0 : 0;
+  const claim = snapshot?.plan ? await reserveScribe(snapshot.scope, transcript, {
+    now,
+    flush: insistenceFlush,
+    plan: snapshot.plan,
+    turnEnds,
+    legacy: prev?.session_id === sessionId && prev.flattened_format === "rich-v2"
+  }) : null;
+  if (snapshot && !claim) return;
+  const delta = claim?.text ?? boundLightText(
+    transcript.length < prevFlattened ? transcript : transcript.slice(prevFlattened),
+    5500
   );
+  if (!claim && delta.length < SCRIBE_MIN_TRANSCRIPT_CHARS) return;
   try {
+    const scribe = ctx.api.scribeSession(
+      // resolvedProjectId was computed above for the workspace gate — pass
+      // it through so the captured memories attach to this project instead
+      // of landing project-less at the team scope. cwd + git_remote let the
+      // server bind captures to this session's repo when the project has
+      // several repos attached (root-component binding).
+      {
+        session_id: sessionId,
+        transcript: delta,
+        project_id: routing.projectId,
+        cwd,
+        git_remote: await readGitRemote2(cwd),
+        feature_id: routing.featureId,
+        git_branch: routing.gitBranch
+      },
+      { accountId: routing.accountId, beforeRegularDispatch: snapshot?.assertCurrent }
+    );
     const result = await withTimeout(scribe, lightMode ? 25e3 : SCRIBE_TIMEOUT_MS, {
       run_id: "",
       proposals_extracted: 0,
@@ -38628,6 +39089,13 @@ async function maybeScribeSession(ctx, payload, routing, lightMode = false) {
       latency_ms: 0,
       truncated: false
     });
+    if (snapshot && claim) {
+      await snapshot.assertCurrent();
+      if (!validScribeReceipt(result)) {
+        await finishScribe(claim, "review");
+        return;
+      }
+    }
     if (!result.run_id) return;
     const decisions = parseSessionDecisions(result.decisions);
     if (result.proposals_persisted > 0) {
@@ -38636,7 +39104,7 @@ async function maybeScribeSession(ctx, payload, routing, lightMode = false) {
         `session scribe: ${result.proposals_persisted} proposal(s) captured, ${pending} pending review`
       );
     }
-    await updateState((current2) => {
+    const publish2 = (current2) => {
       if (result.proposals_persisted > 0) {
         current2.scribe_notice = accumulateScribeNotice(current2.scribe_notice, {
           captured: result.proposals_persisted,
@@ -38649,15 +39117,18 @@ async function maybeScribeSession(ctx, payload, routing, lightMode = false) {
           at: now
         });
       }
-      if (current2.session_scribe && current2.session_scribe.at > now) return;
+      if (!lightMode || current2.session_scribe && current2.session_scribe.at > now) return;
       current2.session_scribe = {
         at: now,
         transcript_chars: raw.length,
         session_id: sessionId,
         flattened_format: flattenedFormat,
-        flattened_chars: lightMode ? (transcript.length < prevFlattened ? 0 : prevFlattened) + delta.length : transcript.length
+        flattened_chars: (transcript.length < prevFlattened ? 0 : prevFlattened) + delta.length
       };
-    });
+    };
+    if (claim) {
+      if (!await finishScribe(claim, "success", publish2)) return;
+    } else await updateState(publish2);
     if (decisions.length > 0) {
       const queued = await storeScribeDecisions({
         sessionId,
@@ -38668,11 +39139,9 @@ async function maybeScribeSession(ctx, payload, routing, lightMode = false) {
       if (queued > 0) log(`session scribe: ${queued} decision(s) queued to ask in this session`);
     }
   } catch (err) {
-    if (err.code === "private_mode") {
-      await markPrivateTranscript(sessionId, payload.transcript_path ?? null).catch(() => {
-      });
-    }
-    log(`session scribe failed: ${err instanceof Error ? err.message : String(err)}`);
+    if (claim) await failScribeClaim(claim, err, routing.accountId, sessionId, payload.transcript_path);
+    else await isolateDeniedTurn(err, sessionId, routing.accountId, payload.transcript_path);
+    log("session scribe could not confirm capture");
   }
 }
 function workingMemoryPath(sessionId) {
@@ -38787,15 +39256,14 @@ function buildWorkingMemoryContent(input) {
       lines.push(
         captured.uncertain ? "## Earlier corrections (unconfirmed)" : "## Owner corrections",
         "",
-        ...captured.corrections.map((quote) => `> ${ownerText(quote).replace(/\n/g, "\n> ")}`),
+        renderOwnerCorrections(captured.corrections.map(redact)),
         ""
       );
     }
   }
   if (task) {
     const taskRoom = captured ? Math.min(200, WORKING_MEMORY_MAX_CHARS - lines.join("\n").length - 30) : 800;
-    if (taskRoom < 30) throw new Error("owner evidence exceeds checkpoint envelope");
-    lines.push("## Current task", "", safeText(task, taskRoom), "");
+    if (taskRoom >= 30) lines.push("## Current task", "", safeText(task, taskRoom), "");
   }
   const user = redact((input.userMessage ?? "").trim());
   const asReport = (text2) => text2.replace(/</g, "&lt;");
@@ -38844,7 +39312,17 @@ async function writeSessionWorkingMemory(api, input) {
   const path28 = workingMemoryPath(input.sessionId);
   input.journal?.assertScope(input);
   input.inputs?.assertScope(input);
+  const actor = input.userId ?? input.inputs?.identity.userId ?? input.journal?.identity.userId;
+  if (!actor || input.inputs && input.inputs.identity.userId !== actor || input.journal && input.journal.identity.userId !== actor)
+    throw new ProtectedCheckpointError();
   if (input.inputs && !input.source) throw new Error("Missing checkpoint input source");
+  if (input.inputs && hasCaptureFloor(input.inputs.identity.captureBoundary) && needsFreshCheckpoint(input.inputs.identity.captureBoundary, await input.inputs.latestReceipt()))
+    throw new CheckpointRecoveryConflict();
+  if (input.restart) {
+    const first2 = input.userMessages?.[0] ?? input.userMessage;
+    if (isIgnorablePrompt(first2) || isDependentOwnerTurn(first2))
+      throw new CheckpointRecoveryConflict();
+  }
   if (input.replayOnly && (!input.inputs || !input.verifiedInputIds?.length))
     throw new CheckpointRecoveryConflict();
   const enqueued = input.inputs && !input.replayOnly ? await input.inputs.enqueue({
@@ -38876,19 +39354,36 @@ async function writeSessionWorkingMemory(api, input) {
     if (docs.length > 1 || docs.some((doc) => doc.path !== path28)) {
       throw new Error("working memory lookup is ambiguous");
     }
-    const previous2 = docs[0] ? await api.getDocument(docs[0].id, callOpts) : null;
+    const previous2 = docs[0] ? await api.getDocument(docs[0].id, callOpts).catch((error40) => {
+      if (error40 instanceof MemlinApiError && error40.status === 409) throw new ProtectedCheckpointError();
+      throw error40;
+    }) : null;
     signal.throwIfAborted();
     const scope = input.projectId ? "project" : "team";
-    if (previous2 && (previous2.id !== docs[0].id || previous2.account_id !== input.accountId || previous2.project_id !== input.projectId || previous2.scope !== scope || previous2.path !== path28 || previous2.kind !== "memory" || previous2.locked_to_owners || previous2.metadata?.memory_type !== "working" || previous2.metadata?.session_id !== input.sessionId || !Number.isInteger(previous2.version_number) || previous2.version_number < 1)) {
+    if (previous2 && (previous2.id !== docs[0].id || previous2.account_id !== input.accountId || previous2.project_id !== input.projectId || previous2.scope !== scope || previous2.path !== path28 || previous2.kind !== "memory" || previous2.metadata?.memory_type !== "working" || previous2.metadata?.session_id !== input.sessionId || !Number.isInteger(previous2.version_number) || previous2.version_number < 1)) {
       throw new Error("working memory identity does not permit automatic capture");
     }
-    if (previous2 && [previous2.status, previous2.metadata?.status].some(
-      (status) => ["rejected", "archived", "superseded"].includes(String(status))
-    ))
-      throw new ProtectedCheckpointError();
+    if (previous2 && (previous2.locked_to_owners !== false || previous2.checkpoint_owner_id !== actor || !previous2.version_id || !["draft", "in_review", "approved"].includes(previous2.status ?? "") || !isUsableCheckpointMetadata(previous2.metadata))) throw new ProtectedCheckpointError();
     return previous2;
   };
+  const guard = (document) => ({
+    ...callOpts,
+    checkpoint: {
+      expected_actor_id: actor,
+      expected_version_id: document?.version_id ?? null,
+      expected_status: document?.status ?? null,
+      expected_metadata_sha256: document ? createHash6("sha256").update(canonicalJsonStringify(document.metadata)).digest("hex") : null
+    }
+  });
   let previous = await readCurrent();
+  const writeChecked = async (request2) => {
+    try {
+      return await api.writeDocument(request2, guard(previous));
+    } catch (error40) {
+      if (error40 instanceof MemlinApiError && error40.status === 409) throw new CheckpointRecoveryConflict();
+      throw error40;
+    }
+  };
   const fingerprint = (document) => document ? checkpointFingerprint({ content: document.content, metadata: document.metadata }) : null;
   const applied = (request2) => previous !== null && previous.version_number === request2.expected_version + 1 && (request2.document_id === null || request2.document_id === previous.id) && previous.content === request2.content && checkpointFingerprint(
     previous.metadata?.custom?.checkpoint_input_ids
@@ -38914,7 +39409,7 @@ async function writeSessionWorkingMemory(api, input) {
           throw new CheckpointRecoveryConflict();
         }
         await assertWritable();
-        await api.writeDocument(pending.request, callOpts);
+        await writeChecked(pending.request);
         signal.throwIfAborted();
         previous = await readCurrent();
         if (!applied(pending.request)) throw new CheckpointRecoveryConflict();
@@ -39014,12 +39509,57 @@ async function writeSessionWorkingMemory(api, input) {
     cancelled = true;
   }
   let remaining = turns.slice(afterClear);
+  let replacingQueue = false;
+  if (input.inputs && input.verifiedInputIds && remaining.length > 1) {
+    const last = [...remaining].reverse().find((turn) => !isReference(turn));
+    if (last && /^new objective:/i.test(last.trim()) && explicitOwnerSelection({ user_message: last, previous: sessionContext })?.action === "replace") {
+      await assertWritable();
+      await input.inputs.defer(queued);
+      remaining = [last];
+      replacingQueue = true;
+    }
+  }
   let changedConstraint = false;
-  const applyConstraint = (turn) => {
-    const direct = explicitSessionCorrectionWithdrawal(turn, sessionContext) ?? explicitSessionConstraint(turn, sessionContext);
+  const applyWithWithdrawal = (turn, proposal, withdrawal) => {
+    if (!sessionContext || !withdrawal || !input.verifiedInputIds || !input.inputs || proposal.action !== "retain" || !proposal.corrections.length)
+      return false;
+    const direct = explicitSessionCorrectionWithdrawal(withdrawal, sessionContext);
     if (!direct) return false;
+    const smaller = applySessionContextProposal(
+      sessionContext,
+      direct,
+      withdrawal,
+      hashMessage(withdrawal)
+    );
+    const removed = sessionContext.corrections.find((q) => !smaller.corrections.includes(q));
+    if (!removed || proposal.corrections.some(
+      (item) => (typeof item === "string" ? item : item.quote) === removed
+    ))
+      return false;
+    sessionContext = {
+      ...applySessionContextProposal(smaller, proposal, turn, hashMessage(turn)),
+      last_message: hashMessage(withdrawal)
+    };
+    changedConstraint = true;
+    retained = false;
+    return true;
+  };
+  const applyConstraint = (turn, withdrawal) => {
+    const direct = explicitSessionCorrectionWithdrawal(turn, sessionContext) ?? explicitSessionConstraint(turn, sessionContext);
+    if (!direct) return 0;
     try {
-      sessionContext = applySessionContextProposal(sessionContext, direct, turn, hashMessage(turn));
+      try {
+        sessionContext = applySessionContextProposal(
+          sessionContext,
+          direct,
+          turn,
+          hashMessage(turn)
+        );
+      } catch (err) {
+        if (err instanceof SessionContextCapacityError && applyWithWithdrawal(turn, direct, withdrawal))
+          return 2;
+        throw err;
+      }
     } catch (error40) {
       if (input.inputs && error40 instanceof SessionContextCapacityError)
         throw new CheckpointProjectOnlyError("checkpoint_context_capacity");
@@ -39027,17 +39567,19 @@ async function writeSessionWorkingMemory(api, input) {
     }
     retained = false;
     changedConstraint = true;
-    return true;
+    return 1;
   };
   while (remaining.length) {
     const next = remaining.findIndex((turn2) => !isReference(turn2));
     if (next < 0) break;
     const turn = remaining[next];
-    if (!applyConstraint(turn)) break;
-    remaining = remaining.slice(next + 1);
+    const after = remaining.findIndex((t, i) => i > next && !isReference(t));
+    const used = applyConstraint(turn, remaining[after]);
+    if (!used) break;
+    remaining = remaining.slice((used === 2 ? after : next) + 1);
   }
   const groups = [];
-  if (!sessionContext?.pending_overflow && remaining.some(isSessionConstraintTurn)) {
+  if (!sessionContext?.pending_overflow && remaining.some((turn) => isSessionConstraintTurn(turn) || hasOwnerLabel(turn))) {
     for (const turn of remaining) {
       if (isReference(turn)) continue;
       const group = groups.at(-1);
@@ -39076,7 +39618,8 @@ async function writeSessionWorkingMemory(api, input) {
   const segments = !overflow && groups.length ? groups : [{ messages: overflow ? [current2 ?? ""] : remaining, constraints: [] }];
   const captureSignal = AbortSignal.any([signal, AbortSignal.timeout(5e3)]);
   for (const [index, segment] of segments.entries()) {
-    const ownerMessage = segment.messages.join("\n\n");
+    const substantive = segment.messages.filter((turn) => !isReference(turn));
+    const ownerMessage = substantive.length === 1 ? substantive[0] : segment.messages.join("\n\n");
     const messageHash = hashMessage(ownerMessage);
     const references = segment.messages.every(isReference);
     if ((!cancelled || !references) && api.captureSessionContext && (index === 0 && recoverablePending || !references && sessionContext?.last_message !== messageHash)) {
@@ -39096,20 +39639,29 @@ async function writeSessionWorkingMemory(api, input) {
         );
         captureSignal.throwIfAborted();
         if (result2.skipped) throw new Error("objective capture unavailable");
-        const proposal = SessionContextProposalSchema.parse(result2.proposal);
+        const parsed = SessionContextProposalSchema.parse(result2.proposal);
+        const proposal = explicitOwnerSelection({ user_message: ownerMessage, previous: sessionContext }) ?? parsed;
         if (overflow && proposal.corrections.some((item) => typeof item !== "string" && item.source !== "current"))
           throw new SessionContextCapacityError();
-        sessionContext = applySessionContextProposal(
-          sessionContext,
-          proposal,
-          ownerMessage,
-          messageHash
-        );
+        try {
+          sessionContext = applySessionContextProposal(
+            sessionContext,
+            proposal,
+            ownerMessage,
+            messageHash
+          );
+        } catch (failure) {
+          if (!(failure instanceof SessionContextCapacityError) || segment.messages.length !== 1 || !applyWithWithdrawal(ownerMessage, proposal, segment.constraints[0]))
+            throw failure;
+          segment.constraints.shift();
+        }
         const action = proposal.action;
-        retained &&= action === "retain" && sessionContext.corrections.length === before?.corrections.length;
+        retained &&= action === "retain" && !!sessionContext && sessionContext.corrections.length === before?.corrections.length;
         cancelled = action === "clear" || cancelled && action === "retain";
       } catch (error40) {
         const failure = error40;
+        if (!overflow && input.inputs && error40 instanceof SessionContextCapacityError)
+          throw new CheckpointProjectOnlyError("checkpoint_context_capacity");
         if (isCaptureRefusal(error40) || failure?.status === 401 || failure?.status === 403 || /^session_context_(?:deadline|unavailable)_(?:auth|scope|policy)$/.test(
           failure?.code ?? ""
         ))
@@ -39126,16 +39678,18 @@ async function writeSessionWorkingMemory(api, input) {
     if (segment.constraints.length || index + 1 < segments.length) {
       if (!api.captureSessionContext || sessionContext?.uncertain || segment.constraints.length && !sessionContext?.objective)
         throw new CheckpointProjectOnlyError("checkpoint_extraction_unavailable");
-      for (const turn of segment.constraints)
-        if (!applyConstraint(turn))
-          throw new CheckpointProjectOnlyError("checkpoint_extraction_unavailable");
+      for (let i = 0; i < segment.constraints.length; ) {
+        const used = applyConstraint(segment.constraints[i], segment.constraints[i + 1]);
+        if (!used) throw new CheckpointProjectOnlyError("checkpoint_extraction_unavailable");
+        i += used;
+      }
     }
   }
   if (input.restart && (sessionContext?.uncertain || !cancelled && !sessionContext?.objective))
     throw new Error("A new owner objective or cancellation is required");
   const unprocessed = overflow && sessionContext?.uncertain;
   if (input.inputs && sessionContext?.uncertain) {
-    if (!unprocessed || !buffered || !overflowState)
+    if (replacingQueue || !unprocessed || !buffered || !overflowState)
       throw new CheckpointProjectOnlyError("checkpoint_extraction_unavailable");
     sessionContext = buffered.pending;
     if (!buffered.fits) {
@@ -39224,12 +39778,16 @@ async function writeSessionWorkingMemory(api, input) {
     }
   };
   await assertWritable();
+  const customPayload = request.metadata?.custom;
+  if (customPayload && (JSON.stringify(customPayload).length > DOCUMENT_CUSTOM_MAX_CHARS || Object.keys(customPayload).length > 64))
+    throw new CheckpointProjectOnlyError("checkpoint_context_capacity");
   const operationId = await input.journal?.prepare(request, fingerprint(previous));
   await assertWritable();
-  const result = await api.writeDocument(request, callOpts);
+  const result = await writeChecked(request);
   if (!result.document_id || previous && result.document_id !== previous.id || result.version_number !== request.expected_version + 1)
     throw new CheckpointRecoveryConflict();
   if (operationId) await input.journal.acknowledge(operationId);
+  if (result.admission_status === "proposed") throw new ProtectedCheckpointError();
   if (input.inputs)
     await input.inputs.confirm(
       { documentId: result.document_id, version: result.version_number },
@@ -39243,6 +39801,20 @@ async function writeSessionWorkingMemory(api, input) {
     documentId: result.document_id,
     version: result.version_number,
     ...sessionContext?.uncertain ? { uncertain: true } : {}
+  };
+}
+async function checkpointDeliveryState(identity) {
+  const inputs = new CheckpointInputJournal(identity);
+  const [pending, writes, receipt] = await Promise.all([
+    inputs.pendingInputs(),
+    new CheckpointJournal(identity).pending(),
+    inputs.latestReceipt()
+  ]);
+  if (pending.length || writes.length || receipt?.uncertain || needsFreshCheckpoint(identity.captureBoundary, receipt) || await currentCaptureBoundary(identity.sessionId) !== identity.captureBoundary)
+    return null;
+  return {
+    key: checkpointFingerprint([inputs.identity, receipt?.documentId, receipt?.version]),
+    receipt
   };
 }
 function isCaptureRefusal(error40) {
@@ -39310,6 +39882,7 @@ async function maybeUpsertWorkingMemory(ctx, payload, routing, host, signal) {
     ];
     const exchange = await readLastExchange(payload.transcript_path, sessionId, {
       previous: previousSources,
+      cursorStop: payload.cursorStop,
       signal: AbortSignal.any([signal, AbortSignal.timeout(4e3)]),
       captured: (value) => {
         source = value;
@@ -39330,14 +39903,15 @@ async function maybeUpsertWorkingMemory(ctx, payload, routing, host, signal) {
     }
     if (source.boundary !== identity.captureBoundary) throw new CheckpointRecoveryConflict();
     await ensureCaptureAllowed(identity);
-    if (acknowledge) {
+    if (acknowledge || needsFreshCheckpoint(identity.captureBoundary, receipt)) {
       if (!routing.confirmedRoute || pending.length || (await journal.pending()).length)
         throw new CheckpointRecoveryConflict();
       const text2 = exchange.user_message.trim();
-      if (!explicitSessionCancellation(text2, null) && (isIgnorablePrompt(text2) || CONTINUATION_PATTERNS.some((re) => re.test(text2))))
+      if (!explicitSessionCancellation(text2, null) && (isIgnorablePrompt(text2) || isDependentOwnerTurn(exchange.user_messages?.[0] ?? text2)))
         return { status: "unconfirmed", reason: "checkpoint_gap" };
       const result2 = await writeSessionWorkingMemory(ctx.api, {
         sessionId,
+        userId: identity.userId,
         accountId: routing.accountId,
         projectId: routing.projectId,
         userMessage: text2,
@@ -39349,7 +39923,7 @@ async function maybeUpsertWorkingMemory(ctx, payload, routing, host, signal) {
       });
       await ensureCaptureAllowed(identity);
       await inputs.confirm({ documentId: result2.documentId, version: result2.version }, source, []);
-      await acknowledge();
+      await acknowledge?.();
       return hasCaptureGap(host, sessionId) ? { status: "unconfirmed", reason: "checkpoint_gap" } : { status: "confirmed", reason: result2.status };
     }
     const result = await writeSessionWorkingMemory(ctx.api, {
@@ -39449,7 +40023,7 @@ async function runStopHandler(payload, opts = {}) {
   }
   if (result.status === "unconfirmed") {
     process.stderr.write(
-      result.reason === "checkpoint_protected" ? "[memlin] The saved session memory is rejected, archived or superseded. Review its history or start a new session and restate the objective. No automatic overwrite was made.\n" : result.reason === "checkpoint_conflict" ? "[memlin] An earlier checkpoint conflicts with newer saved memory. The pending write is retained locally; newer memory was not overwritten.\n" : `[memlin] Session checkpoint was not confirmed saved (${result.reason}); do not assume this turn is available after compaction.
+      result.reason === "checkpoint_protected" ? "[memlin] The saved session memory is protected. It may be held for review, rejected, archived or superseded. Review its history or start a new session and restate the objective. No automatic overwrite was made.\n" : result.reason === "checkpoint_conflict" ? "[memlin] An earlier checkpoint conflicts with newer saved memory. The pending write is retained locally; newer memory was not overwritten.\n" : `[memlin] Session checkpoint was not confirmed saved (${result.reason}); do not assume this turn is available after compaction.
 `
     );
   }
@@ -39578,7 +40152,10 @@ async function handleStop(payload, opts, {
           await Promise.allSettled([
             heartbeat(cwd, signal),
             readOnly ? void 0 : maybeProposeMemory(ctx, payload, routing),
-            readOnly ? void 0 : maybeScribeSession(ctx, payload, routing),
+            readOnly || checkpoint.status !== "confirmed" ? void 0 : maybeScribeSession(ctx, payload, routing).catch(() => {
+              log("session scribe withheld: could not verify local state");
+              process.stderr.write("[memlin] Automatic memory capture is paused. Check the session transcript and pending captures with memlin scribe --review --file <path> --session <id>.\n");
+            }),
             maybeRecordOutcome(ctx, payload, routing),
             maybeRecordTurnTiming(ctx, payload, routing)
           ]);
@@ -39606,13 +40183,15 @@ async function handleStop(payload, opts, {
 }
 
 // packages/plugin-core/dist/plan-sync.js
-import { constants as constants4, promises as fs21 } from "node:fs";
+import { constants as constants5, promises as fs21 } from "node:fs";
 import path27 from "node:path";
 
 // packages/plugin-core/dist/local-scan.js
 import { promises as fs20 } from "node:fs";
 import { existsSync as existsSync5 } from "node:fs";
 import path26 from "node:path";
+import os21 from "node:os";
+import { isDeepStrictEqual as isDeepStrictEqual3 } from "node:util";
 
 // packages/plugin-core/dist/light-gate.js
 var LIGHT_GATE_TTL_MS = 5 * 6e4;
