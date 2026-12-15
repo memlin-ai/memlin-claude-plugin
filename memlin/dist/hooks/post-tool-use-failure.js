@@ -25959,7 +25959,7 @@ import os5 from "node:os";
 import path6 from "node:path";
 
 // packages/plugin-core/dist/capture-gap.js
-var INCOMPLETE_CHECKPOINT_MESSAGE = "Memlin could not verify the latest conversation checkpoint. An earlier objective may have been changed or cancelled. Do not resume it from a pointer, summary, or project activity. Follow the latest explicit owner instructions. If the task is unclear, ask the owner to restate it. Do not repeat memlin_resolve_task. Only after confirming the account and project, use permitted project-scoped Memlin reads to check the current overview, feature ownership, affected functions and exceptions. Report access denials.";
+var INCOMPLETE_CHECKPOINT_MESSAGE = "Memlin could not verify the latest conversation checkpoint. An earlier objective may have been changed or cancelled. Do not resume it from a pointer, summary, or project activity. Follow the latest explicit owner instructions. If the task is unclear, ask the owner to restate the objective, current rules, restrictions and next step together. For a new assignment, start with \u201CNew objective:\u201D and include the full scope. If verification keeps failing, start a new session with those instructions. Do not repeat memlin_resolve_task. Only after confirming the account and project, use permitted project-scoped Memlin reads to check the current overview, feature ownership, affected functions and exceptions. Report access denials.";
 var INCOMPLETE_CHECKPOINT_CONTEXT = "<memlin-context-incomplete>\n" + INCOMPLETE_CHECKPOINT_MESSAGE + "\n</memlin-context-incomplete>\n";
 
 // packages/plugin-core/dist/private-mode.js
@@ -25970,6 +25970,9 @@ var HASH_CHUNK_BYTES = 1024 * 1024;
 var cursorFooter = Buffer.from('\n{"type":"turn_ended","status":"success"}\n');
 var digest = (text2) => createHash3("sha256").update(text2).digest("hex");
 var INITIAL_BOUNDARY = digest(JSON.stringify(null));
+var TRANSCRIPT_SCAN_BYTES = 16 * 1024 * 1024;
+var MAX_TURN_BYTES = 256 * 1024 * 1024;
+var MAX_SNAPSHOT_BYTES = 24 * 1024 * 1024;
 
 // packages/plugin-core/dist/memlin-api-client.js
 var RESOLVE_V2_MAX_LINE_BYTES = 2 * 1024 * 1024;

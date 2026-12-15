@@ -8863,7 +8863,7 @@ function labelledOwnerTurn(message) {
   const label = /^(objective|new objective|correction(?: for [\p{L}\p{N}_.#-]{1,64})?):[ \t]+/iu.exec(text2);
   if (!label || text2.length > 600 || /[\r\n\u2028\u2029<>?？\x00-\x1f]/u.test(text2)) return null;
   const body = text2.slice(label[0].length);
-  if (body.length < 12 || !new RegExp("^\\p{L}", "u").test(body) || /(?:objective|correction|task|goal|assistant|system|user)\s*:|\[redacted\b/i.test(body) || /^(?:cancel|stop|withdraw|retract|approve|approved|deploy|ship|release|merge)\b/i.test(body) || isDependentOwnerTurn(body) || redactSecretShapes(text2).redacted !== text2)
+  if (body.length < 12 || !new RegExp("^\\p{L}", "u").test(body) || /(?:objective|correction|task|goal|assistant|system|user)\s*:|\[redacted\b/i.test(body) || /^(?:cancel|stop|withdraw|retract|approve|approved|deploy|ship|release|merge)\b/i.test(body) || containsConversationEvidence(body) || isDependentOwnerTurn(body) || redactSecretShapes(text2).redacted !== text2)
     return null;
   return { text: text2, label: label[1].toLowerCase() };
 }
@@ -8915,6 +8915,58 @@ function hasConfirmedObjective(previous) {
 function correctionSource(correction) {
   return typeof correction === "string" ? { quote: correction, source: "current" } : correction;
 }
+function conversationEvidence(message) {
+  const lines = message.split(/\r\n|[\r\n\u2028\u2029]/);
+  const dialogue = lines.length > 1 && (lines.filter((line) => PLAN.test(line)).length > 1 || /[?？]|\b(?:chat|transcript|conversation|example|dialogue)\b/i.test(message) || lines.some((line) => SPEAKER.test(line.trim()) || REPORTED.test(line)));
+  const blocked = new Uint8Array(message.length);
+  let offset2 = 0;
+  let fence = "";
+  let depth = 0;
+  let speaker = false;
+  let user = false;
+  let assistant = false;
+  let onlyRoles = /^<pasted_content>[\s\S]*<\/pasted_content>$/i.test(message.trim());
+  for (const line of lines) {
+    const text2 = line.replace(/<\/?pasted_content>/gi, "").trim();
+    const body = text2.replace(/^(?:new objective|objective|correction(?: for [^:]{1,64})?):\s*/i, "");
+    const role = SPEAKER.exec(body)?.[1]?.toLowerCase();
+    if (role === "user" || role === "human") user = true;
+    else if (role === "assistant") assistant = true;
+    else if (text2) onlyRoles = false;
+    if (text2 !== body) onlyRoles = false;
+    const marker = /^(?:```|~~~)/.exec(text2)?.[0];
+    let reference = !!fence || !!marker || depth > 0;
+    if (marker && (!fence || fence === marker)) fence = fence ? "" : marker;
+    if (!fence && !marker) {
+      for (const tag of line.matchAll(REFERENCE_TAG)) {
+        depth = Math.max(0, depth + (tag[0][1] === "/" ? -1 : 1));
+        reference = true;
+      }
+    }
+    if (role) speaker = true;
+    else if (!text2) speaker = false;
+    if (reference || speaker || /^>/.test(body) || REPORTED.test(body) || PLAN.test(text2) && (dialogue || /^[•●⏺]/.test(text2) || /["“‘`]I\b/.test(text2)))
+      blocked.fill(1, offset2, offset2 + line.length);
+    if (/<\/pasted_content>/i.test(line)) speaker = false;
+    offset2 += line.length;
+    offset2 += message.startsWith("\r\n", offset2) ? 2 : 1;
+  }
+  return {
+    present: blocked.includes(1),
+    onlyRoles: onlyRoles && assistant && user,
+    contains(quote) {
+      let end = 0;
+      for (let i = message.indexOf(quote); i !== -1; i = message.indexOf(quote, i + 1)) {
+        for (let j = Math.max(i, end); j < i + quote.length; j++) if (blocked[j]) return true;
+        end = i + quote.length;
+      }
+      return false;
+    }
+  };
+}
+function containsConversationEvidence(message) {
+  return conversationEvidence(message).present;
+}
 function parseSessionContextSelection(raw, input) {
   const proposal = SessionContextProposalSchema.parse(raw);
   const explicit = input.short_corrections && explicitOwnerSelection(input);
@@ -8947,6 +8999,19 @@ function parseSessionContextSelection(raw, input) {
     throw new Error("withdrawal cannot change the objective or introduce corrections");
   if (typeof proposal.quote_source === "number" && WITHDRAW_CORRECTION.test(messageAt(proposal.quote_source)?.trim() ?? ""))
     throw new Error("pending withdrawal cannot change the objective");
+  const evidence = /* @__PURE__ */ new Map();
+  const inspect = (message) => {
+    let result = evidence.get(message);
+    if (!result) {
+      result = conversationEvidence(message);
+      evidence.set(message, result);
+    }
+    return result;
+  };
+  if (proposal.action !== "clear" && hasConfirmedObjective(input.previous) && inspect(input.user_message).onlyRoles)
+    return { action: "retain", corrections: [], processed_pending: 0 };
+  if (proposal.action === "replace" && inspect(selected).contains(proposal.quote))
+    throw new Error("quoted conversation cannot change the objective");
   const ordered = proposal.corrections.map((correction) => {
     const { quote, source } = correctionSource(correction);
     const message = messageAt(source);
@@ -8963,6 +9028,8 @@ function parseSessionContextSelection(raw, input) {
       throw new Error("short correction requires client support");
     if ((quote.length < 12 || WHOLE_TURN_CONSTRAINT.test(message.trim())) && message.trim() !== quote)
       throw new Error("short correction requires a complete owner message and client support");
+    if (inspect(message).contains(quote))
+      throw new Error("quoted conversation cannot establish owner corrections");
     return { correction, turn: source === "current" ? 3 : source, offset: offset2 };
   });
   proposal.corrections = ordered.sort((a, b) => a.turn - b.turn || a.offset - b.offset).map(({ correction }) => correction);
@@ -9103,7 +9170,7 @@ function applySessionContextProposal(previous, raw, ownerMessage, sourceHash, ev
     pending_overflow: false
   });
 }
-var SourceHash, QuoteSource, Correction, PENDING_OWNER_TEXT_MAX, MAX_CORRECTION_SOURCES, SessionContextCapacityError, SessionContextSchema, SESSION_CAPTURE_MESSAGE_MAX_CHARS, SESSION_CAPTURE_REQUEST_MAX_BYTES, SessionContextCaptureRequestSchema, SessionContextProposalSchema, WITHDRAW_CORRECTION, WHOLE_TURN_CONSTRAINT;
+var SourceHash, QuoteSource, Correction, PENDING_OWNER_TEXT_MAX, MAX_CORRECTION_SOURCES, SessionContextCapacityError, SessionContextSchema, SESSION_CAPTURE_MESSAGE_MAX_CHARS, SESSION_CAPTURE_REQUEST_MAX_BYTES, SessionContextCaptureRequestSchema, SessionContextProposalSchema, WITHDRAW_CORRECTION, WHOLE_TURN_CONSTRAINT, SPEAKER, PLAN, REPORTED, REFERENCE_TAG;
 var init_session_context = __esm({
   "packages/shared/dist/session-context.js"() {
     "use strict";
@@ -9165,6 +9232,10 @@ var init_session_context = __esm({
     }).strict();
     WITHDRAW_CORRECTION = /^(?:withdraw|retract) (?:the )?correction:[ \t]*/i;
     WHOLE_TURN_CONSTRAINT = /^(?:no (?:deploy(?:s|ments?)?|builds?|edits?|writes?|changes?|releases?|merges?|push(?:es)?|deletions?|deletes?|commits?|sends?|emails?)|(?:read|analysis|review)[ -]only)[!.]?$/i;
+    SPEAKER = /^[*_]{0,2}(assistant|agent|claude|codex|chatgpt|system|developer|tool|user|human|owner|you)[*_]{0,2}\s*[:：]/i;
+    PLAN = /\bI(?:['’]ll| will|(?:['’]m| am) (?:now )?(?:going to|moving|checking|reviewing|looking|implementing|updating|adding|running|testing|changing|fixing|switching|using|building|tracing))\b/i;
+    REPORTED = /\b(?:assistant|agent|claude|codex|chatgpt|you)\s+(?:said|wrote|replied|responded|answered)\b/i;
+    REFERENCE_TAG = /<\/?(?:example|transcript|conversation|assistant|user|system|developer|tool|blockquote)\b[^<>]*>/gi;
   }
 });
 
@@ -27658,7 +27729,7 @@ async function resetContextGeneration(identity) {
 }
 
 // packages/plugin-core/dist/capture-gap.js
-var INCOMPLETE_CHECKPOINT_MESSAGE = "Memlin could not verify the latest conversation checkpoint. An earlier objective may have been changed or cancelled. Do not resume it from a pointer, summary, or project activity. Follow the latest explicit owner instructions. If the task is unclear, ask the owner to restate it. Do not repeat memlin_resolve_task. Only after confirming the account and project, use permitted project-scoped Memlin reads to check the current overview, feature ownership, affected functions and exceptions. Report access denials.";
+var INCOMPLETE_CHECKPOINT_MESSAGE = "Memlin could not verify the latest conversation checkpoint. An earlier objective may have been changed or cancelled. Do not resume it from a pointer, summary, or project activity. Follow the latest explicit owner instructions. If the task is unclear, ask the owner to restate the objective, current rules, restrictions and next step together. For a new assignment, start with \u201CNew objective:\u201D and include the full scope. If verification keeps failing, start a new session with those instructions. Do not repeat memlin_resolve_task. Only after confirming the account and project, use permitted project-scoped Memlin reads to check the current overview, feature ownership, affected functions and exceptions. Report access denials.";
 var INCOMPLETE_CHECKPOINT_CONTEXT = "<memlin-context-incomplete>\n" + INCOMPLETE_CHECKPOINT_MESSAGE + "\n</memlin-context-incomplete>\n";
 var hash = (value) => createHash2("sha256").update(JSON.stringify(value)).digest("hex");
 var folder = (session) => path3.join(os2.homedir(), ".config", "memlin", "checkpoint-gaps", hash(session));
@@ -28487,7 +28558,9 @@ function parseTranscriptTurn(value, includeHarnessMarker = false) {
     content = owned.length ? owned : unknown2;
   } else return null;
   if (typeof content === "string" ? !content.trim() : !content.length) return null;
-  const phase = message.phase === "final_answer" || message.stop_reason === "end_turn" ? "final" : message.phase === "commentary" || message.phase === "partial_answer" || message.stop_reason === "tool_use" || Array.isArray(content) && content.some((part) => part.type === "tool_use") ? "commentary" : "unknown";
+  const phase = message.phase === "final_answer" || message.stop_reason === "end_turn" ? "final" : message.phase === "commentary" || message.phase === "partial_answer" || message.stop_reason === "tool_use" || // Claude can stream text and tool requests as separate rows.
+  // An explicit unfinished content block cannot close the turn.
+  row.type === "assistant" && message.stop_reason === null || Array.isArray(content) && content.some((part) => part.type === "tool_use") ? "commentary" : "unknown";
   return {
     role,
     content,
@@ -28735,13 +28808,14 @@ function sameTranscript(before, stat) {
   return stat.isFile() && stat.dev === before.dev && stat.ino === before.ino && stat.size === before.size && stat.mtimeMs === before.mtimeMs && stat.ctimeMs === before.ctimeMs;
 }
 var HASH_CHUNK_BYTES = 1024 * 1024;
-async function fingerprintPrefix(handle, bytes, throughLineFeed) {
+async function fingerprintPrefix(handle, bytes, throughLineFeed, signal) {
   const hash3 = createHash3("sha256");
   const decoder = new StringDecoder("utf8");
   const buffer = Buffer.alloc(Math.min(bytes, HASH_CHUNK_BYTES));
   let offset2 = 0;
   let chars = 0;
   while (offset2 < bytes) {
+    signal?.throwIfAborted();
     const { bytesRead } = await handle.read(
       buffer,
       0,
@@ -28929,7 +29003,142 @@ async function verifyPrefixes(handle, transcriptPath, size, floor, sources, incl
   signal?.throwIfAborted();
   return { transcript, boundary, bytes: offset2, sha256: hash3.digest("hex") };
 }
-async function verifyCaptureSources(transcriptPath, sessionId, sources, signal, cwd) {
+var TRANSCRIPT_SCAN_BYTES = 16 * 1024 * 1024;
+var MissedExchangeError = class extends CaptureVerificationError {
+  constructor(floor) {
+    super();
+    this.floor = floor;
+  }
+  floor;
+};
+var MAX_TURN_BYTES = 256 * 1024 * 1024;
+var MAX_SNAPSHOT_BYTES = 24 * 1024 * 1024;
+var ActiveOwnerTurnError = class extends CaptureVerificationError {
+  // Never include actual owner text in an error log or serialized diagnostic.
+  #evidence;
+  constructor(evidence) {
+    super();
+    this.#evidence = evidence;
+  }
+  get evidence() {
+    return this.#evidence;
+  }
+};
+function turnScanner(cursor, allowed, signal, currentPrompt, select) {
+  let owner = false;
+  let matched = false;
+  let completedEnd = 0;
+  let rows = 0;
+  let chars = 0;
+  const messages = [];
+  const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+  function accept(bytes, start, end) {
+    signal?.throwIfAborted();
+    if (++rows > 25e4 || bytes.length > MAX_SNAPSHOT_BYTES) throw new CaptureVerificationError();
+    const line = decoder.decode(bytes);
+    if (!line.trim()) return;
+    if (cursor && line === '{"type":"turn_ended","status":"success"}') return;
+    const row = JSON.parse(line);
+    if (bytes.length > TRANSCRIPT_SCAN_BYTES) {
+      if (cursor || row?.type !== "api-request-blob" || JSON.stringify(row) !== line)
+        throw new CaptureVerificationError();
+      return;
+    }
+    const turn = cursor ? cursorCheckpointTurn(row) : parseTranscriptTurn(row, true);
+    if (cursor && (!turn || JSON.stringify(row) !== line)) throw new CaptureVerificationError();
+    if (!turn) return;
+    select?.(line, start);
+    if (turn.harnessOnly) return;
+    if (turn.captureBlocked || turn.role === "user" && !turn.ownerEvidence)
+      throw new CaptureVerificationError();
+    if (turn.role === "user") {
+      const text2 = typeof turn.content === "string" ? turn.content : turn.content.map((part) => part.text ?? "").join("\n");
+      matched = !owner && !!currentPrompt && text2.trim() === currentPrompt.trim();
+      owner = true;
+      if (!allowed && !completedEnd) {
+        chars += text2.length;
+        if (chars <= 32e3 && messages.length < 64) messages.push(text2);
+        else chars = 32001;
+      }
+    } else if (owner && turn.phase === "commentary") {
+      matched = false;
+    } else if (owner) {
+      if (allowed && completedEnd) throw new CaptureVerificationError();
+      completedEnd = end;
+      owner = false;
+      messages.length = 0;
+    }
+  }
+  return {
+    accept,
+    result: () => ({ completedEnd, owner: owner && !matched, messages: chars <= 32e3 ? messages : [] })
+  };
+}
+async function onlyLeadingSnapshots(handle, start, end, signal) {
+  if (end <= start || end - start > MAX_SNAPSHOT_BYTES) return false;
+  const bytes = Buffer.alloc(end - start);
+  for (let at2 = 0; at2 < bytes.length; ) {
+    signal?.throwIfAborted();
+    const read2 = await handle.read(bytes, at2, Math.min(HASH_CHUNK_BYTES, bytes.length - at2), start + at2);
+    if (!read2.bytesRead) throw new CaptureVerificationError();
+    at2 += read2.bytesRead;
+  }
+  const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+  try {
+    for (let at2 = 0; at2 < bytes.length; ) {
+      signal?.throwIfAborted();
+      const lf = bytes.indexOf(10, at2);
+      if (lf < 0) return false;
+      const line = decoder.decode(bytes.subarray(at2, lf));
+      at2 = lf + 1;
+      if (!line.length) continue;
+      const row = JSON.parse(line);
+      if (row?.type !== "compacted" && row?.type !== "api-request-blob" || JSON.stringify(row) !== line || parseTranscriptTurn(row, true)) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+async function scanSuffix(handle, size, start, cursor, signal, currentPrompt, select) {
+  if (size < start || start <= 0 || size - start > MAX_TURN_BYTES)
+    throw new CaptureVerificationError();
+  const scanner = turnScanner(cursor, select ? 1 : 0, signal, currentPrompt, select);
+  if (size === start) return scanner.result();
+  const boundary = Buffer.alloc(2);
+  if ((await handle.read(boundary, 0, 2, start - 1)).bytesRead !== 2 || boundary[0] !== 10 && boundary[1] !== 10) throw new CaptureVerificationError();
+  const block = Buffer.alloc(Math.min(HASH_CHUNK_BYTES, size - start));
+  let parts = [];
+  let lineStart = start;
+  try {
+    for (let offset2 = start; offset2 < size; ) {
+      signal?.throwIfAborted();
+      const { bytesRead } = await handle.read(block, 0, Math.min(block.length, size - offset2), offset2);
+      if (!bytesRead) throw new CaptureVerificationError();
+      const chunk = block.subarray(0, bytesRead);
+      for (let at2 = 0; at2 < bytesRead; ) {
+        const lf = chunk.indexOf(10, at2);
+        const end = lf < 0 ? bytesRead : lf;
+        if (offset2 + end - lineStart > MAX_SNAPSHOT_BYTES) throw new CaptureVerificationError();
+        const part = chunk.subarray(at2, end);
+        if (lf < 0 && offset2 + bytesRead < size) {
+          parts.push(Buffer.from(part));
+          break;
+        }
+        at2 = lf < 0 ? bytesRead : lf + 1;
+        scanner.accept(parts.length ? Buffer.concat([...parts, part]) : part, lineStart, offset2 + at2);
+        parts = [];
+        lineStart = offset2 + at2;
+      }
+      offset2 += bytesRead;
+    }
+    signal?.throwIfAborted();
+    return scanner.result();
+  } catch {
+    throw new CaptureVerificationError();
+  }
+}
+async function verifyCaptureSources(transcriptPath, sessionId, sources, signal, cwd, beforeResolve, currentPrompt) {
   const cursor = isCursorTranscriptPath(transcriptPath);
   if (cursor) await verifyCursorPath(transcriptPath, sessionId, cwd);
   if (!sources.length) throw new Error("Missing recovery source");
@@ -28940,17 +29149,36 @@ async function verifyCaptureSources(transcriptPath, sessionId, sources, signal, 
   try {
     const stat = await handle.stat();
     if (!stat.isFile()) throw new Error("Invalid recovery transcript");
-    const verified = await verifyPrefixes(handle, transcriptPath, stat.size, floor, sources, false, signal);
-    if (cursor && stat.size > verified.bytes) {
+    const verified = await verifyPrefixes(handle, transcriptPath, stat.size, floor, sources, !!beforeResolve, signal);
+    const covered = Math.max(...sources.map((source) => source.bytes));
+    const suffix = beforeResolve ? await scanSuffix(
+      handle,
+      stat.size,
+      covered,
+      cursor,
+      signal,
+      beforeResolve === "prompt" ? currentPrompt : void 0
+    ) : void 0;
+    let missed;
+    if (suffix?.completedEnd) {
+      const bytes = suffix.completedEnd;
+      missed = { ...await fingerprintPrefix(handle, bytes, void 0, signal), bytes, at: Date.now() };
+    }
+    if (cursor && stat.size > covered) {
       const next = Buffer.from('{"role":"user","message":{"content":[{"type":"text","text":"<timestamp>');
-      const tail = Buffer.alloc(Math.min(next.length, stat.size - verified.bytes));
-      const { bytesRead } = await handle.read(tail, 0, tail.length, verified.bytes);
+      const tail = Buffer.alloc(Math.min(next.length, stat.size - covered));
+      const { bytesRead } = await handle.read(tail, 0, tail.length, covered);
       if (bytesRead !== tail.length || !tail.equals(next) && !tail.equals(cursorFooter.subarray(1)))
         throw new CaptureVerificationError();
     }
     if (await currentCaptureBoundary(sessionId) !== sources[0].boundary || !await unchangedTranscript(handle, transcriptPath, stat))
       throw new Error("Recovery transcript changed");
     signal?.throwIfAborted();
+    if (missed) throw new MissedExchangeError(missed);
+    if (suffix?.owner) {
+      if (!suffix.messages.length) throw new CaptureVerificationError();
+      throw new ActiveOwnerTurnError({ messages: suffix.messages, source: verified });
+    }
   } finally {
     await handle.close();
   }
@@ -28994,7 +29222,7 @@ async function readCaptureTranscriptTail(transcriptPath, sessionId, maxBytes, re
         verification.signal
       );
     }
-    const scanBytes = selectRecord ? 16 * 1024 * 1024 : maxBytes;
+    const scanBytes = selectRecord ? TRANSCRIPT_SCAN_BYTES : maxBytes;
     const range = verification?.range;
     if (range && (selectRecord || !sessionId || !Number.isSafeInteger(range.start) || range.start < (floor?.bytes ?? 0) || range.start >= range.end || range.end - range.start > maxBytes || !verification.previous.some((p) => p.bytes === range.end)))
       throw new CaptureVerificationError();
@@ -29002,40 +29230,63 @@ async function readCaptureTranscriptTail(transcriptPath, sessionId, maxBytes, re
     const after = verification?.after;
     if (after && (!selectRecord || !verification.previous.includes(after)))
       throw new CaptureVerificationError();
-    const offset2 = range?.start ?? Math.max(floor?.bytes ?? 0, after?.bytes ?? 0, end - scanBytes);
-    let startsMidRecord = false;
-    if (offset2 > 0) {
-      const previous = Buffer.alloc(1);
-      if ((await handle.read(previous, 0, 1, offset2 - 1)).bytesRead !== 1)
-        throw new CaptureVerificationError();
-      startsMidRecord = previous[0] !== 10;
+    const covered = Math.max(0, ...verification?.previous.map((p) => p.bytes) ?? []);
+    const streamed = !!verification && !!selectRecord && !after && !!covered && end - covered > scanBytes;
+    let raw;
+    if (streamed) {
+      verification.clipped?.(covered);
+      verification.retainedFrom?.(covered);
+      const selected = [];
+      let retained = 0;
+      await scanSuffix(handle, end, covered, cursor, verification.signal, void 0, (line, offset2) => {
+        const text2 = selectRecord(line, offset2);
+        if (!text2) return;
+        retained += Buffer.byteLength(text2) + 1;
+        if (retained > maxBytes) throw new CaptureVerificationError();
+        selected.push(text2);
+      });
+      raw = selected.join("\n");
+    } else {
+      if (verification && selectRecord && !after && covered)
+        await scanSuffix(handle, end, covered, cursor, verification.signal, void 0, () => {
+        });
+      const offset2 = range?.start ?? Math.max(floor?.bytes ?? 0, after?.bytes ?? 0, end - scanBytes);
+      let startsMidRecord = false;
+      if (offset2 > 0) {
+        const previous = Buffer.alloc(1);
+        if ((await handle.read(previous, 0, 1, offset2 - 1)).bytesRead !== 1)
+          throw new CaptureVerificationError();
+        startsMidRecord = previous[0] !== 10;
+      }
+      const buffer = Buffer.alloc(end - offset2);
+      let filled = 0;
+      while (filled < buffer.length) {
+        verification?.signal?.throwIfAborted();
+        const { bytesRead } = await handle.read(
+          buffer,
+          filled,
+          buffer.length - filled,
+          offset2 + filled
+        );
+        if (!bytesRead) throw new CaptureVerificationError();
+        filled += bytesRead;
+      }
+      let start = 0;
+      if (startsMidRecord) {
+        const newline = buffer.indexOf(10);
+        if (range && newline !== 0) throw new CaptureVerificationError();
+        if (verification && offset2 > (after?.bytes ?? floor?.bytes ?? 0) && (newline < 0 || newline === buffer.length - 1))
+          throw new CaptureVerificationError();
+        start = newline < 0 ? buffer.length : newline + 1;
+      }
+      const from = after?.bytes ?? floor?.bytes ?? 0;
+      if (verification && offset2 > from && (cursor || !selectRecord || covered || after || !await onlyLeadingSnapshots(handle, from, offset2 + start, verification.signal)))
+        verification.clipped?.(offset2 + start);
+      verification?.retainedFrom?.(offset2 + start);
+      const records = buffer.subarray(start);
+      const decoder = new TextDecoder("utf-8", { fatal: !!verification, ignoreBOM: true });
+      raw = selectRecord ? selectedRecordTail(records, offset2 + start, maxBytes, decoder, selectRecord, verification?.clipped) : decoder.decode(records);
     }
-    const buffer = Buffer.alloc(end - offset2);
-    let filled = 0;
-    while (filled < buffer.length) {
-      verification?.signal?.throwIfAborted();
-      const { bytesRead } = await handle.read(
-        buffer,
-        filled,
-        buffer.length - filled,
-        offset2 + filled
-      );
-      if (!bytesRead) throw new CaptureVerificationError();
-      filled += bytesRead;
-    }
-    let start = 0;
-    if (startsMidRecord) {
-      const newline = buffer.indexOf(10);
-      if (range && newline !== 0) throw new CaptureVerificationError();
-      if (verification && offset2 > (after?.bytes ?? floor?.bytes ?? 0) && (newline < 0 || newline === buffer.length - 1))
-        throw new CaptureVerificationError();
-      start = newline < 0 ? buffer.length : newline + 1;
-    }
-    if (offset2 > (after?.bytes ?? floor?.bytes ?? 0)) verification?.clipped?.();
-    verification?.retainedFrom?.(offset2 + start);
-    const records = buffer.subarray(start);
-    const decoder = new TextDecoder("utf-8", { fatal: !!verification, ignoreBOM: true });
-    const raw = selectRecord ? selectedRecordTail(records, offset2 + start, maxBytes, decoder, selectRecord, verification?.clipped) : decoder.decode(records);
     if (source && sessionId && await currentCaptureBoundary(sessionId) !== source.boundary || !await unchangedTranscript(handle, transcriptPath, stat)) {
       if (verification) throw new CaptureVerificationError();
       return "";
@@ -29068,7 +29319,7 @@ function selectedRecordTail(records, byteOffset, maxBytes, decoder, selectRecord
     const bytes = Buffer.byteLength(text2) + 1;
     if (bytes > maxBytes) throw new Error("Capture record exceeds retained-message budget");
     if (keptBytes + bytes > maxBytes) {
-      clipped?.();
+      clipped?.(byteOffset + newline + 1 + line.length);
       break;
     }
     kept.push(text2);
@@ -29112,7 +29363,7 @@ function agentDevice() {
 var cachedAgentVersion = null;
 function agentVersion() {
   if (cachedAgentVersion) return cachedAgentVersion;
-  cachedAgentVersion = "0.2.125";
+  cachedAgentVersion = "0.2.126";
   return cachedAgentVersion;
 }
 function agentCapabilities() {
@@ -31288,25 +31539,32 @@ var CheckpointInputJournal = class extends CheckpointJournal {
     );
   }
   async sessionHasPending() {
+    return await this.sessionRoutingHint() === "pending";
+  }
+  // The index can only send a hook to the scoped resolver. Never treat a
+  // receipt filename as evidence of the current project, version or access.
+  async sessionRoutingHint() {
     const directory = this.indexDirectory();
     let scopes;
     try {
-      if (!(await fs12.lstat(directory)).isDirectory()) return true;
+      if (!(await fs12.lstat(directory)).isDirectory()) return "pending";
       scopes = await fs12.readdir(directory);
     } catch (error40) {
-      if (error40.code === "ENOENT") return false;
+      if (error40.code === "ENOENT") return "none";
       throw error40;
     }
-    if (scopes.length > 16) return true;
+    if (scopes.length > 16) return "pending";
+    let receipt = false;
     for (const scope of scopes) {
-      if (!/^[a-f0-9]{64}$/.test(scope)) return true;
+      if (!/^[a-f0-9]{64}$/.test(scope)) return "pending";
       const route = path16.join(path16.dirname(this.directory), scope);
-      if (!(await fs12.lstat(route)).isDirectory() || (await fs12.readdir(route)).some(
-        (name) => name.endsWith(".input") || name.endsWith(".uncertain")
-      ))
-        return true;
+      if (!(await fs12.lstat(route)).isDirectory()) return "pending";
+      for (const name of await fs12.readdir(route)) {
+        if (name.endsWith(".input") || name.endsWith(".uncertain")) return "pending";
+        if (name.endsWith(".receipt")) receipt = true;
+      }
     }
-    return false;
+    return receipt ? "receipt" : "none";
   }
   /** Only an interrupted *first* create is eligible to move to a new
    * namespace. A read anchor, another indexed route, a deferred decision,
@@ -31349,7 +31607,7 @@ var CheckpointInputJournal = class extends CheckpointJournal {
     const encoded = JSON.stringify(record2);
     if (Buffer.byteLength(encoded) > 160 * 1024) throw new CheckpointInputCapacityError();
     await this.safeDirectory(true);
-    if (suffix === "input" || suffix === "receipt" && record2.uncertain === true) {
+    if (suffix === "input" || suffix === "receipt") {
       const index = this.indexDirectory();
       await fs12.mkdir(index, { recursive: true, mode: 448 });
       if (!(await fs12.lstat(index)).isDirectory()) throw new Error("Invalid checkpoint index");
@@ -38712,6 +38970,8 @@ var CheckpointProjectOnlyError = class extends CheckpointRecoveryConflict {
   }
   reason;
 };
+var CheckpointRestartRequired = class extends Error {
+};
 var ProtectedCheckpointError = class extends Error {
   constructor() {
     super("Working memory is protected or unavailable for automatic capture");
@@ -38778,6 +39038,8 @@ async function readLastExchange(transcriptPath, sessionId = sessionIdFromTranscr
   let capturedSource;
   let latestOwner;
   let clipped = false;
+  let omittedCurrent = false;
+  const covered = Math.max(0, ...verification?.previous.map((p) => p.bytes) ?? []);
   const cursor = isCursorTranscriptPath(transcriptPath);
   const raw = await readCaptureTranscriptTail(
     transcriptPath,
@@ -38793,6 +39055,8 @@ async function readLastExchange(transcriptPath, sessionId = sessionIdFromTranscr
           if (!latestOwner) latestOwner = { start: byteOffset, id: turn.id ?? "", duplicate: false };
           else if (turn.id && latestOwner.id === turn.id) latestOwner.duplicate = true;
         }
+        if (turn?.role === "assistant" && turn.phase === "commentary")
+          return JSON.stringify({ ...turn, content: "" });
         return turn ? JSON.stringify(turn) : null;
       } catch {
         if (verification && line.trim()) throw new CaptureVerificationError();
@@ -38804,8 +39068,9 @@ async function readLastExchange(transcriptPath, sessionId = sessionIdFromTranscr
       after: verification.after,
       cursorStop: verification.cursorStop,
       guardCursorFile: verification.guardCursorFile,
-      clipped: () => {
+      clipped: (retainedFrom) => {
         clipped = true;
+        if (retainedFrom > covered) omittedCurrent = true;
       },
       signal: verification.signal,
       captured: (value) => {
@@ -38826,6 +39091,7 @@ async function readLastExchange(transcriptPath, sessionId = sessionIdFromTranscr
   let foundAssistant = false;
   let confirmedFinal = false;
   let harnessFollowup = false;
+  let priorAnswer = false;
   for (let i = lines.length - 1; i >= 0; i--) {
     const line = lines[i];
     if (!line) continue;
@@ -38869,9 +39135,11 @@ async function readLastExchange(transcriptPath, sessionId = sessionIdFromTranscr
     }
     if (foundAssistant && turn.role === "assistant" && (turn.phase === "final" || userTexts.length && turn.phase === "unknown")) {
       if (turn.phase === "final" && harnessFollowup && !userTexts.length) return null;
+      priorAnswer = true;
       break;
     }
   }
+  if (omittedCurrent && !priorAnswer) throw new CaptureVerificationError();
   if (!userTexts.length || !foundAssistant) {
     if (clipped) throw new CaptureVerificationError();
     return null;
@@ -39490,7 +39758,8 @@ function buildWorkingMemoryContent(input) {
     const text2 = value?.trim();
     return text2 && !isIgnorablePrompt(text2) && !CONTINUATION_PATTERNS.some((re) => re.test(text2)) ? text2 : null;
   };
-  const task = meaningfulTask(input.task) ?? meaningfulTask(previousTask);
+  const candidate = meaningfulTask(input.task) ?? meaningfulTask(previousTask);
+  const task = candidate && !containsConversationEvidence(candidate) ? candidate : null;
   const safeText = (text2, limit) => truncateWorkingText(redact(text2).replace(/^#/gm, "\\#"), limit);
   const captured = input.sessionContext;
   if (captured) {
@@ -39509,11 +39778,11 @@ function buildWorkingMemoryContent(input) {
         lines.push(
           "## Unprocessed owner messages",
           "",
-          "Complete saved messages, oldest first; interpretation is pending.",
+          "Saved messages, oldest first. Interpretation is pending.",
           "",
           ...captured.pending_messages.flatMap((text2, index) => [
             `Message ${index}:`,
-            ownerText(text2),
+            containsConversationEvidence(text2) ? "Message includes quoted conversation. Verify the original before resuming." : ownerText(text2),
             ""
           ])
         );
@@ -39958,8 +40227,11 @@ async function writeSessionWorkingMemory(api, input) {
         );
         captureSignal.throwIfAborted();
         if (result2.skipped) throw new Error("objective capture unavailable");
-        const parsed = SessionContextProposalSchema.parse(result2.proposal);
-        const proposal = explicitOwnerSelection({ user_message: ownerMessage, previous: sessionContext }) ?? parsed;
+        const proposal = parseSessionContextSelection(result2.proposal, {
+          user_message: ownerMessage,
+          previous: sessionContext,
+          short_corrections: true
+        });
         if (overflow && proposal.corrections.some((item) => typeof item !== "string" && item.source !== "current"))
           throw new SessionContextCapacityError();
         try {
@@ -40005,8 +40277,10 @@ async function writeSessionWorkingMemory(api, input) {
       }
     }
   }
-  if (input.restart && (sessionContext?.uncertain || !cancelled && !sessionContext?.objective))
-    throw new Error("A new owner objective or cancellation is required");
+  if (input.restart && sessionContext?.uncertain)
+    throw new CheckpointProjectOnlyError("checkpoint_extraction_unavailable");
+  if (input.restart && !cancelled && !sessionContext?.objective)
+    throw new CheckpointRestartRequired();
   if (input.restart === "create-only" && sessionContext?.objective !== input.userMessage)
     throw new CheckpointRecoveryConflict();
   const unprocessed = overflow && sessionContext?.uncertain;
@@ -40156,12 +40430,16 @@ async function ensureCaptureAllowed(identity) {
   if (await captureLevel(identity.sessionId, Date.now(), identity.accountId) || await currentCaptureBoundary(identity.sessionId) !== identity.captureBoundary)
     throw new CheckpointRecoveryConflict();
 }
-async function recheckCaptureBinding(ctx, cwd, identity) {
+async function recheckCaptureBinding(ctx, cwd, identity, localOnly = false) {
   const config2 = await readConfig();
   if (!config2) throw new CheckpointRecoveryConflict();
   const { workspaceRoot } = applyWorkspaceOverlay(config2, await findWorkspaceBinding(cwd));
   if (config2.user_id !== identity.userId || config2.auth0_sub !== ctx.config.auth0_sub || config2.account_id !== ctx.config.account_id || config2.project_id !== ctx.config.project_id || workspaceRoot !== ctx.workspaceRoot || resolveServiceApiUrl(config2) !== identity.serviceUrl) throw new CheckpointRecoveryConflict();
-  await getIdentityBoundAccessToken(config2);
+  if (localOnly) {
+    const token = await readPersistedToken();
+    if (!token || !(token.expires_at > Date.now()) || !configMatchesAccessToken(config2, token.access_token))
+      throw new CheckpointRecoveryConflict();
+  } else await getIdentityBoundAccessToken(config2);
 }
 async function duplicateCursorCompletion(ctx, payload, routing) {
   const { session_id: sessionId, transcript_path: file2, cursorStop: stop, cwd } = payload;
@@ -40277,6 +40555,25 @@ async function maybeUpsertWorkingMemory(ctx, payload, routing, host, signal, onI
           () => sampleCaptureFloor(payload.transcript_path ?? null),
           transcriptSessionId
         );
+      } else if (error40 instanceof CaptureVerificationError && acknowledge && payload.transcript_path && routing.confirmedRoute && routing.hazard === "none" && !nativeCursor && !interrupted && !receipt && !pending.length && hasCaptureFloor(identity.captureBoundary)) {
+        signal.throwIfAborted();
+        const file2 = payload.transcript_path;
+        const floor = await sampleCaptureFloor(file2);
+        if (!floor.bytes || !floor.sha256 || floor.chars === null) throw error40;
+        const { resolve } = await import("node:path");
+        await verifyCaptureSources(file2, sessionId, [{
+          transcript: createHash6("sha256").update(resolve(file2)).digest("hex"),
+          boundary: identity.captureBoundary,
+          bytes: floor.bytes,
+          sha256: floor.sha256
+        }], signal, cwd).catch(() => {
+          throw error40;
+        });
+        await recheckCaptureBinding(ctx, cwd, identity);
+        await ensureCaptureAllowed(identity);
+        if (!await captureGapSnapshot(scope) || await inputs.latestReceipt() || await inputs.sessionHasPending() || (await inputs.pendingInputs()).length || (await journal.pending()).length) throw error40;
+        signal.throwIfAborted();
+        await recordCaptureGap(scope, async () => floor, transcriptSessionId);
       }
       throw error40;
     });
@@ -40402,6 +40699,8 @@ async function maybeUpsertWorkingMemory(ctx, payload, routing, host, signal, onI
       await isolateDeniedTurn(err, sessionId, routing.accountId, payload.transcript_path);
       return { status: "unconfirmed", reason: "checkpoint_quarantined" };
     }
+    if (err instanceof CheckpointRestartRequired)
+      return { status: "unconfirmed", reason: "checkpoint_gap" };
     if (err instanceof ProtectedCheckpointError)
       return { status: "unconfirmed", reason: "checkpoint_protected" };
     if (err instanceof CaptureVerificationError)

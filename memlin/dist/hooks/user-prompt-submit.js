@@ -115,10 +115,10 @@ var init_util = __esm({
           return obj[e];
         });
       };
-      util2.objectKeys = typeof Object.keys === "function" ? (obj) => Object.keys(obj) : (object2) => {
+      util2.objectKeys = typeof Object.keys === "function" ? (obj) => Object.keys(obj) : (object3) => {
         const keys = [];
-        for (const key in object2) {
-          if (Object.prototype.hasOwnProperty.call(object2, key)) {
+        for (const key in object3) {
+          if (Object.prototype.hasOwnProperty.call(object3, key)) {
             keys.push(key);
           }
         }
@@ -5162,8 +5162,8 @@ var require_null = __commonJS({
     function constructYamlNull() {
       return null;
     }
-    function isNull(object2) {
-      return object2 === null;
+    function isNull(object3) {
+      return object3 === null;
     }
     module2.exports = new Type("tag:yaml.org,2002:null", {
       kind: "scalar",
@@ -5202,8 +5202,8 @@ var require_bool = __commonJS({
     function constructYamlBoolean(data2) {
       return data2 === "true" || data2 === "True" || data2 === "TRUE";
     }
-    function isBoolean(object2) {
-      return Object.prototype.toString.call(object2) === "[object Boolean]";
+    function isBoolean(object3) {
+      return Object.prototype.toString.call(object3) === "[object Boolean]";
     }
     module2.exports = new Type("tag:yaml.org,2002:bool", {
       kind: "scalar",
@@ -5211,14 +5211,14 @@ var require_bool = __commonJS({
       construct: constructYamlBoolean,
       predicate: isBoolean,
       represent: {
-        lowercase: function(object2) {
-          return object2 ? "true" : "false";
+        lowercase: function(object3) {
+          return object3 ? "true" : "false";
         },
-        uppercase: function(object2) {
-          return object2 ? "TRUE" : "FALSE";
+        uppercase: function(object3) {
+          return object3 ? "TRUE" : "FALSE";
         },
-        camelcase: function(object2) {
-          return object2 ? "True" : "False";
+        camelcase: function(object3) {
+          return object3 ? "True" : "False";
         }
       },
       defaultStyle: "lowercase"
@@ -5325,8 +5325,8 @@ var require_int = __commonJS({
       }
       return sign * parseInt(value, 10);
     }
-    function isInteger(object2) {
-      return Object.prototype.toString.call(object2) === "[object Number]" && (object2 % 1 === 0 && !common2.isNegativeZero(object2));
+    function isInteger(object3) {
+      return Object.prototype.toString.call(object3) === "[object Number]" && (object3 % 1 === 0 && !common2.isNegativeZero(object3));
     }
     module2.exports = new Type("tag:yaml.org,2002:int", {
       kind: "scalar",
@@ -5405,9 +5405,9 @@ var require_float = __commonJS({
       return sign * parseFloat(value, 10);
     }
     var SCIENTIFIC_WITHOUT_DOT = /^[-+]?[0-9]+e/;
-    function representYamlFloat(object2, style) {
+    function representYamlFloat(object3, style) {
       var res;
-      if (isNaN(object2)) {
+      if (isNaN(object3)) {
         switch (style) {
           case "lowercase":
             return ".nan";
@@ -5416,7 +5416,7 @@ var require_float = __commonJS({
           case "camelcase":
             return ".NaN";
         }
-      } else if (Number.POSITIVE_INFINITY === object2) {
+      } else if (Number.POSITIVE_INFINITY === object3) {
         switch (style) {
           case "lowercase":
             return ".inf";
@@ -5425,7 +5425,7 @@ var require_float = __commonJS({
           case "camelcase":
             return ".Inf";
         }
-      } else if (Number.NEGATIVE_INFINITY === object2) {
+      } else if (Number.NEGATIVE_INFINITY === object3) {
         switch (style) {
           case "lowercase":
             return "-.inf";
@@ -5434,14 +5434,14 @@ var require_float = __commonJS({
           case "camelcase":
             return "-.Inf";
         }
-      } else if (common2.isNegativeZero(object2)) {
+      } else if (common2.isNegativeZero(object3)) {
         return "-0.0";
       }
-      res = object2.toString(10);
+      res = object3.toString(10);
       return SCIENTIFIC_WITHOUT_DOT.test(res) ? res.replace("e", ".e") : res;
     }
-    function isFloat(object2) {
-      return Object.prototype.toString.call(object2) === "[object Number]" && (object2 % 1 !== 0 || common2.isNegativeZero(object2));
+    function isFloat(object3) {
+      return Object.prototype.toString.call(object3) === "[object Number]" && (object3 % 1 !== 0 || common2.isNegativeZero(object3));
     }
     module2.exports = new Type("tag:yaml.org,2002:float", {
       kind: "scalar",
@@ -5534,8 +5534,8 @@ var require_timestamp = __commonJS({
       if (delta) date5.setTime(date5.getTime() - delta);
       return date5;
     }
-    function representYamlTimestamp(object2) {
-      return object2.toISOString();
+    function representYamlTimestamp(object3) {
+      return object3.toISOString();
     }
     module2.exports = new Type("tag:yaml.org,2002:timestamp", {
       kind: "scalar",
@@ -5612,8 +5612,8 @@ var require_binary = __commonJS({
       }
       return result;
     }
-    function representYamlBinary(object2) {
-      var result = "", bits = 0, idx, tail, max = object2.length, map2 = BASE64_MAP;
+    function representYamlBinary(object3) {
+      var result = "", bits = 0, idx, tail, max = object3.length, map2 = BASE64_MAP;
       for (idx = 0; idx < max; idx++) {
         if (idx % 3 === 0 && idx) {
           result += map2[bits >> 18 & 63];
@@ -5621,7 +5621,7 @@ var require_binary = __commonJS({
           result += map2[bits >> 6 & 63];
           result += map2[bits & 63];
         }
-        bits = (bits << 8) + object2[idx];
+        bits = (bits << 8) + object3[idx];
       }
       tail = max % 3;
       if (tail === 0) {
@@ -5642,8 +5642,8 @@ var require_binary = __commonJS({
       }
       return result;
     }
-    function isBinary(object2) {
-      return NodeBuffer && NodeBuffer.isBuffer(object2);
+    function isBinary(object3) {
+      return NodeBuffer && NodeBuffer.isBuffer(object3);
     }
     module2.exports = new Type("tag:yaml.org,2002:binary", {
       kind: "scalar",
@@ -5664,9 +5664,9 @@ var require_omap = __commonJS({
     var _toString = Object.prototype.toString;
     function resolveYamlOmap(data2) {
       if (data2 === null) return true;
-      var objectKeys = [], index, length, pair, pairKey, pairHasKey, object2 = data2;
-      for (index = 0, length = object2.length; index < length; index += 1) {
-        pair = object2[index];
+      var objectKeys = [], index, length, pair, pairKey, pairHasKey, object3 = data2;
+      for (index = 0, length = object3.length; index < length; index += 1) {
+        pair = object3[index];
         pairHasKey = false;
         if (_toString.call(pair) !== "[object Object]") return false;
         for (pairKey in pair) {
@@ -5700,10 +5700,10 @@ var require_pairs = __commonJS({
     var _toString = Object.prototype.toString;
     function resolveYamlPairs(data2) {
       if (data2 === null) return true;
-      var index, length, pair, keys, result, object2 = data2;
-      result = new Array(object2.length);
-      for (index = 0, length = object2.length; index < length; index += 1) {
-        pair = object2[index];
+      var index, length, pair, keys, result, object3 = data2;
+      result = new Array(object3.length);
+      for (index = 0, length = object3.length; index < length; index += 1) {
+        pair = object3[index];
         if (_toString.call(pair) !== "[object Object]") return false;
         keys = Object.keys(pair);
         if (keys.length !== 1) return false;
@@ -5713,10 +5713,10 @@ var require_pairs = __commonJS({
     }
     function constructYamlPairs(data2) {
       if (data2 === null) return [];
-      var index, length, pair, keys, result, object2 = data2;
-      result = new Array(object2.length);
-      for (index = 0, length = object2.length; index < length; index += 1) {
-        pair = object2[index];
+      var index, length, pair, keys, result, object3 = data2;
+      result = new Array(object3.length);
+      for (index = 0, length = object3.length; index < length; index += 1) {
+        pair = object3[index];
         keys = Object.keys(pair);
         result[index] = [keys[0], pair[keys[0]]];
       }
@@ -5738,10 +5738,10 @@ var require_set = __commonJS({
     var _hasOwnProperty = Object.prototype.hasOwnProperty;
     function resolveYamlSet(data2) {
       if (data2 === null) return true;
-      var key, object2 = data2;
-      for (key in object2) {
-        if (_hasOwnProperty.call(object2, key)) {
-          if (object2[key] !== null) return false;
+      var key, object3 = data2;
+      for (key in object3) {
+        if (_hasOwnProperty.call(object3, key)) {
+          if (object3[key] !== null) return false;
         }
       }
       return true;
@@ -5794,8 +5794,8 @@ var require_undefined = __commonJS({
     function representJavascriptUndefined() {
       return "";
     }
-    function isUndefined(object2) {
-      return typeof object2 === "undefined";
+    function isUndefined(object3) {
+      return typeof object3 === "undefined";
     }
     module2.exports = new Type("tag:yaml.org,2002:js/undefined", {
       kind: "scalar",
@@ -5831,15 +5831,15 @@ var require_regexp = __commonJS({
       }
       return new RegExp(regexp, modifiers);
     }
-    function representJavascriptRegExp(object2) {
-      var result = "/" + object2.source + "/";
-      if (object2.global) result += "g";
-      if (object2.multiline) result += "m";
-      if (object2.ignoreCase) result += "i";
+    function representJavascriptRegExp(object3) {
+      var result = "/" + object3.source + "/";
+      if (object3.global) result += "g";
+      if (object3.multiline) result += "m";
+      if (object3.ignoreCase) result += "i";
       return result;
     }
-    function isRegExp(object2) {
-      return Object.prototype.toString.call(object2) === "[object RegExp]";
+    function isRegExp(object3) {
+      return Object.prototype.toString.call(object3) === "[object RegExp]";
     }
     module2.exports = new Type("tag:yaml.org,2002:js/regexp", {
       kind: "scalar",
@@ -5890,11 +5890,11 @@ var require_function = __commonJS({
       }
       return new Function(params, "return " + source.slice(body[0], body[1]));
     }
-    function representJavascriptFunction(object2) {
-      return object2.toString();
+    function representJavascriptFunction(object3) {
+      return object3.toString();
     }
-    function isFunction(object2) {
-      return Object.prototype.toString.call(object2) === "[object Function]";
+    function isFunction(object3) {
+      return Object.prototype.toString.call(object3) === "[object Function]";
     }
     module2.exports = new Type("tag:yaml.org,2002:js/function", {
       kind: "scalar",
@@ -6002,16 +6002,16 @@ var require_loader = __commonJS({
         (c - 65536 & 1023) + 56320
       );
     }
-    function setProperty(object2, key, value) {
+    function setProperty(object3, key, value) {
       if (key === "__proto__") {
-        Object.defineProperty(object2, key, {
+        Object.defineProperty(object3, key, {
           configurable: true,
           enumerable: true,
           writable: true,
           value
         });
       } else {
-        object2[key] = value;
+        object3[key] = value;
       }
     }
     var simpleEscapeCheck = new Array(256);
@@ -7363,10 +7363,10 @@ var require_dumper = __commonJS({
       }
       return result;
     }
-    function writeFlowSequence(state, level, object2) {
+    function writeFlowSequence(state, level, object3) {
       var _result = "", _tag = state.tag, index, length;
-      for (index = 0, length = object2.length; index < length; index += 1) {
-        if (writeNode(state, level, object2[index], false, false)) {
+      for (index = 0, length = object3.length; index < length; index += 1) {
+        if (writeNode(state, level, object3[index], false, false)) {
           if (index !== 0) _result += "," + (!state.condenseFlow ? " " : "");
           _result += state.dump;
         }
@@ -7374,10 +7374,10 @@ var require_dumper = __commonJS({
       state.tag = _tag;
       state.dump = "[" + _result + "]";
     }
-    function writeBlockSequence(state, level, object2, compact) {
+    function writeBlockSequence(state, level, object3, compact) {
       var _result = "", _tag = state.tag, index, length;
-      for (index = 0, length = object2.length; index < length; index += 1) {
-        if (writeNode(state, level + 1, object2[index], true, true)) {
+      for (index = 0, length = object3.length; index < length; index += 1) {
+        if (writeNode(state, level + 1, object3[index], true, true)) {
           if (!compact || index !== 0) {
             _result += generateNextLine(state, level);
           }
@@ -7392,14 +7392,14 @@ var require_dumper = __commonJS({
       state.tag = _tag;
       state.dump = _result || "[]";
     }
-    function writeFlowMapping(state, level, object2) {
-      var _result = "", _tag = state.tag, objectKeyList = Object.keys(object2), index, length, objectKey, objectValue, pairBuffer;
+    function writeFlowMapping(state, level, object3) {
+      var _result = "", _tag = state.tag, objectKeyList = Object.keys(object3), index, length, objectKey, objectValue, pairBuffer;
       for (index = 0, length = objectKeyList.length; index < length; index += 1) {
         pairBuffer = "";
         if (index !== 0) pairBuffer += ", ";
         if (state.condenseFlow) pairBuffer += '"';
         objectKey = objectKeyList[index];
-        objectValue = object2[objectKey];
+        objectValue = object3[objectKey];
         if (!writeNode(state, level, objectKey, false, false)) {
           continue;
         }
@@ -7414,8 +7414,8 @@ var require_dumper = __commonJS({
       state.tag = _tag;
       state.dump = "{" + _result + "}";
     }
-    function writeBlockMapping(state, level, object2, compact) {
-      var _result = "", _tag = state.tag, objectKeyList = Object.keys(object2), index, length, objectKey, objectValue, explicitPair, pairBuffer;
+    function writeBlockMapping(state, level, object3, compact) {
+      var _result = "", _tag = state.tag, objectKeyList = Object.keys(object3), index, length, objectKey, objectValue, explicitPair, pairBuffer;
       if (state.sortKeys === true) {
         objectKeyList.sort();
       } else if (typeof state.sortKeys === "function") {
@@ -7429,7 +7429,7 @@ var require_dumper = __commonJS({
           pairBuffer += generateNextLine(state, level);
         }
         objectKey = objectKeyList[index];
-        objectValue = object2[objectKey];
+        objectValue = object3[objectKey];
         if (!writeNode(state, level + 1, objectKey, true, true, true)) {
           continue;
         }
@@ -7459,19 +7459,19 @@ var require_dumper = __commonJS({
       state.tag = _tag;
       state.dump = _result || "{}";
     }
-    function detectType(state, object2, explicit) {
+    function detectType(state, object3, explicit) {
       var _result, typeList, index, length, type, style;
       typeList = explicit ? state.explicitTypes : state.implicitTypes;
       for (index = 0, length = typeList.length; index < length; index += 1) {
         type = typeList[index];
-        if ((type.instanceOf || type.predicate) && (!type.instanceOf || typeof object2 === "object" && object2 instanceof type.instanceOf) && (!type.predicate || type.predicate(object2))) {
+        if ((type.instanceOf || type.predicate) && (!type.instanceOf || typeof object3 === "object" && object3 instanceof type.instanceOf) && (!type.predicate || type.predicate(object3))) {
           state.tag = explicit ? type.tag : "?";
           if (type.represent) {
             style = state.styleMap[type.tag] || type.defaultStyle;
             if (_toString.call(type.represent) === "[object Function]") {
-              _result = type.represent(object2, style);
+              _result = type.represent(object3, style);
             } else if (_hasOwnProperty.call(type.represent, style)) {
-              _result = type.represent[style](object2, style);
+              _result = type.represent[style](object3, style);
             } else {
               throw new YAMLException("!<" + type.tag + '> tag resolver accepts not "' + style + '" style');
             }
@@ -7482,11 +7482,11 @@ var require_dumper = __commonJS({
       }
       return false;
     }
-    function writeNode(state, level, object2, block, compact, iskey) {
+    function writeNode(state, level, object3, block, compact, iskey) {
       state.tag = null;
-      state.dump = object2;
-      if (!detectType(state, object2, false)) {
-        detectType(state, object2, true);
+      state.dump = object3;
+      if (!detectType(state, object3, false)) {
+        detectType(state, object3, true);
       }
       var type = _toString.call(state.dump);
       if (block) {
@@ -7494,7 +7494,7 @@ var require_dumper = __commonJS({
       }
       var objectOrArray = type === "[object Object]" || type === "[object Array]", duplicateIndex, duplicate;
       if (objectOrArray) {
-        duplicateIndex = state.duplicates.indexOf(object2);
+        duplicateIndex = state.duplicates.indexOf(object3);
         duplicate = duplicateIndex !== -1;
       }
       if (state.tag !== null && state.tag !== "?" || duplicate || state.indent !== 2 && level > 0) {
@@ -7545,32 +7545,32 @@ var require_dumper = __commonJS({
       }
       return true;
     }
-    function getDuplicateReferences(object2, state) {
+    function getDuplicateReferences(object3, state) {
       var objects = [], duplicatesIndexes = [], index, length;
-      inspectNode(object2, objects, duplicatesIndexes);
+      inspectNode(object3, objects, duplicatesIndexes);
       for (index = 0, length = duplicatesIndexes.length; index < length; index += 1) {
         state.duplicates.push(objects[duplicatesIndexes[index]]);
       }
       state.usedDuplicates = new Array(length);
     }
-    function inspectNode(object2, objects, duplicatesIndexes) {
+    function inspectNode(object3, objects, duplicatesIndexes) {
       var objectKeyList, index, length;
-      if (object2 !== null && typeof object2 === "object") {
-        index = objects.indexOf(object2);
+      if (object3 !== null && typeof object3 === "object") {
+        index = objects.indexOf(object3);
         if (index !== -1) {
           if (duplicatesIndexes.indexOf(index) === -1) {
             duplicatesIndexes.push(index);
           }
         } else {
-          objects.push(object2);
-          if (Array.isArray(object2)) {
-            for (index = 0, length = object2.length; index < length; index += 1) {
-              inspectNode(object2[index], objects, duplicatesIndexes);
+          objects.push(object3);
+          if (Array.isArray(object3)) {
+            for (index = 0, length = object3.length; index < length; index += 1) {
+              inspectNode(object3[index], objects, duplicatesIndexes);
             }
           } else {
-            objectKeyList = Object.keys(object2);
+            objectKeyList = Object.keys(object3);
             for (index = 0, length = objectKeyList.length; index < length; index += 1) {
-              inspectNode(object2[objectKeyList[index]], objects, duplicatesIndexes);
+              inspectNode(object3[objectKeyList[index]], objects, duplicatesIndexes);
             }
           }
         }
@@ -8969,19 +8969,19 @@ function floatSafeRemainder2(val, step) {
   const stepInt = Number.parseInt(step.toFixed(decCount).replace(".", ""));
   return valInt % stepInt / 10 ** decCount;
 }
-function defineLazy(object2, key, getter) {
+function defineLazy(object3, key, getter) {
   const set2 = false;
-  Object.defineProperty(object2, key, {
+  Object.defineProperty(object3, key, {
     get() {
       if (!set2) {
         const value = getter();
-        object2[key] = value;
+        object3[key] = value;
         return value;
       }
       throw new Error("cached value already set");
     },
     set(v) {
-      Object.defineProperty(object2, key, {
+      Object.defineProperty(object3, key, {
         value: v
         // configurable: true,
       });
@@ -27297,7 +27297,7 @@ import { createHash as createHash2, randomUUID as randomUUID2 } from "node:crypt
 import { constants as constants2, promises as fs4, readdirSync } from "node:fs";
 import os5 from "node:os";
 import path6 from "node:path";
-var INCOMPLETE_CHECKPOINT_MESSAGE = "Memlin could not verify the latest conversation checkpoint. An earlier objective may have been changed or cancelled. Do not resume it from a pointer, summary, or project activity. Follow the latest explicit owner instructions. If the task is unclear, ask the owner to restate it. Do not repeat memlin_resolve_task. Only after confirming the account and project, use permitted project-scoped Memlin reads to check the current overview, feature ownership, affected functions and exceptions. Report access denials.";
+var INCOMPLETE_CHECKPOINT_MESSAGE = "Memlin could not verify the latest conversation checkpoint. An earlier objective may have been changed or cancelled. Do not resume it from a pointer, summary, or project activity. Follow the latest explicit owner instructions. If the task is unclear, ask the owner to restate the objective, current rules, restrictions and next step together. For a new assignment, start with \u201CNew objective:\u201D and include the full scope. If verification keeps failing, start a new session with those instructions. Do not repeat memlin_resolve_task. Only after confirming the account and project, use permitted project-scoped Memlin reads to check the current overview, feature ownership, affected functions and exceptions. Report access denials.";
 var INCOMPLETE_CHECKPOINT_CONTEXT = "<memlin-context-incomplete>\n" + INCOMPLETE_CHECKPOINT_MESSAGE + "\n</memlin-context-incomplete>\n";
 var hash2 = (value) => createHash2("sha256").update(JSON.stringify(value)).digest("hex");
 var folder = (session) => path6.join(os5.homedir(), ".config", "memlin", "checkpoint-gaps", hash2(session));
@@ -27356,6 +27356,118 @@ init_atomic_rename();
 function sessionIdFromTranscriptPath(p) {
   const stem = p?.split(/[\\/]/).pop()?.replace(/\.jsonl$/, "");
   return stem || null;
+}
+function object2(value) {
+  return value && typeof value === "object" && !Array.isArray(value) ? value : null;
+}
+function cursorCheckpointTurn(value) {
+  const row = object2(value);
+  const message = object2(row?.message);
+  if (!row || Object.keys(row).length !== 2 || !message || Object.keys(message).length !== 1 || !Array.isArray(message.content) || !message.content.length)
+    return null;
+  const parts = message.content;
+  const text2 = object2(parts[0]);
+  const singleText = parts.length === 1 && text2?.type === "text" && Object.keys(text2).length === 2 && typeof text2.text === "string" && text2.text.trim();
+  if (row.role === "assistant") {
+    const toolRequest = parts.some((part) => part?.type === "tool_use") && parts.every((part) => part?.type === "tool_use" || part?.type === "text");
+    if (!singleText && !toolRequest) return null;
+    return {
+      role: "assistant",
+      content: "",
+      ownerEvidence: false,
+      phase: toolRequest ? "commentary" : "unknown"
+    };
+  }
+  if (row.role !== "user" || !singleText) return null;
+  const query = /^<timestamp>[^<>\r\n]{1,128}<\/timestamp>\r?\n<user_query>\r?\n([\s\S]+)\r?\n<\/user_query>$/.exec(text2.text)?.[1]?.trim();
+  if (!query || /<\/?(?:user_query|timestamp)\b/i.test(query)) return null;
+  return { role: "user", content: query, ownerEvidence: true, phase: "unknown" };
+}
+function parseTranscriptTurn(value, includeHarnessMarker = false) {
+  const row = object2(value);
+  if (!row || row.isMeta || row.isCompactSummary || row.isVisibleInTranscriptOnly) return null;
+  if (row.type === "api-request-blob") return null;
+  const codex = row.type === "response_item";
+  let message = codex ? object2(row.payload) : object2(row.message) ?? row;
+  if (!codex && !message?.role) {
+    if (typeof row.userMessage === "string") message = { role: "user", content: row.userMessage };
+    else if (typeof row.assistantMessage === "string")
+      message = { role: "assistant", content: row.assistantMessage };
+  }
+  if (!message || codex && message.type !== "message" || message.role !== "user" && message.role !== "assistant")
+    return null;
+  if (message.isMeta || message.isCompactSummary || message.isVisibleInTranscriptOnly || ["analysis", "summary"].includes(message.channel ?? row.channel))
+    return null;
+  const role = message.role;
+  if (row.type === "user" && row.rowSource === "local" && typeof row.sessionId === "string" && typeof row.promptId === "string" && row.promptSource === void 0 && row.turnOrigin === void 0 && typeof message.content === "string" && (/^\s*<command-name>\/compact<\/command-name>\s*<command-message>compact<\/command-message>\s*<command-args>\s*<\/command-args>\s*$/.test(
+    message.content
+  ) || /^\s*<local-command-stdout>[\s\S]*<\/local-command-stdout>\s*$/.test(message.content)))
+    return null;
+  const blocked = {
+    role,
+    content: "",
+    phase: "unknown",
+    ownerEvidence: false,
+    captureBlocked: true
+  };
+  if (message.phase != null && !["commentary", "partial_answer", "final_answer"].includes(message.phase))
+    return blocked;
+  let metadata = message.internal_chat_message_metadata_passthrough;
+  if (typeof metadata === "string") {
+    try {
+      metadata = JSON.parse(metadata);
+    } catch {
+      return blocked;
+    }
+  }
+  if (metadata != null && !object2(metadata)) return blocked;
+  const attribution = metadata?.content_item_metadata;
+  if (attribution !== void 0 && (!Array.isArray(attribution) || !Array.isArray(message.content) || attribution.length !== message.content.length))
+    return blocked;
+  if (includeHarnessMarker && codex && role === "user" && Array.isArray(attribution) && attribution.length > 0 && attribution.every(
+    (part, i) => part?.provenance?.type === "harness" && message.content[i]?.type === "input_text" && typeof message.content[i].text === "string"
+  ))
+    return { role, content: "", phase: "unknown", ownerEvidence: false, harnessOnly: true };
+  let ownerEvidence = !codex && role === "user";
+  let content;
+  if (typeof message.content === "string" && !codex) content = message.content;
+  else if (Array.isArray(message.content)) {
+    const owned = [];
+    const unknown2 = [];
+    for (const [index, raw] of message.content.entries()) {
+      const part = object2(raw);
+      if (!part) continue;
+      if (!codex && role === "assistant" && part.type === "tool_use") {
+        unknown2.push(part);
+        continue;
+      }
+      const textType = codex ? role === "user" ? "input_text" : "output_text" : "text";
+      if (part.type !== textType || typeof part.text !== "string") continue;
+      const text2 = { type: "text", text: part.text };
+      if (!codex || role === "assistant") {
+        unknown2.push(text2);
+        continue;
+      }
+      const source = object2(attribution?.[index]);
+      const provenance = object2(source?.provenance)?.type;
+      if (provenance === "user") owned.push(text2);
+      else if ((provenance === void 0 || provenance === "unknown" || provenance === "user_configured") && source?.harness_injected !== true && !source?.source_tool_namespace)
+        unknown2.push(text2);
+    }
+    if (codex && role === "user") ownerEvidence = owned.length > 0;
+    content = owned.length ? owned : unknown2;
+  } else return null;
+  if (typeof content === "string" ? !content.trim() : !content.length) return null;
+  const phase = message.phase === "final_answer" || message.stop_reason === "end_turn" ? "final" : message.phase === "commentary" || message.phase === "partial_answer" || message.stop_reason === "tool_use" || // Claude can stream text and tool requests as separate rows.
+  // An explicit unfinished content block cannot close the turn.
+  row.type === "assistant" && message.stop_reason === null || Array.isArray(content) && content.some((part) => part.type === "tool_use") ? "commentary" : "unknown";
+  return {
+    role,
+    content,
+    phase,
+    ownerEvidence,
+    ...typeof message.id === "string" && message.id ? { id: message.id } : typeof row.uuid === "string" && row.uuid ? { id: row.uuid } : {}
+  };
 }
 
 // packages/plugin-core/dist/private-mode.js
@@ -27558,13 +27670,14 @@ function sameTranscript(before, stat) {
   return stat.isFile() && stat.dev === before.dev && stat.ino === before.ino && stat.size === before.size && stat.mtimeMs === before.mtimeMs && stat.ctimeMs === before.ctimeMs;
 }
 var HASH_CHUNK_BYTES = 1024 * 1024;
-async function fingerprintPrefix(handle, bytes, throughLineFeed) {
+async function fingerprintPrefix(handle, bytes, throughLineFeed, signal) {
   const hash3 = createHash3("sha256");
   const decoder = new StringDecoder("utf8");
   const buffer = Buffer.alloc(Math.min(bytes, HASH_CHUNK_BYTES));
   let offset2 = 0;
   let chars = 0;
   while (offset2 < bytes) {
+    signal?.throwIfAborted();
     const { bytesRead } = await handle.read(
       buffer,
       0,
@@ -27587,6 +27700,22 @@ function verifiedFloorShape(floor) {
 }
 function isCursorTranscriptPath(file2) {
   return process.env.MEMLIN_HOST === "cursor" && /(?:^|[\\/])agent-transcripts[\\/]/.test(file2);
+}
+async function verifyCursorPath(file2, session, cwd) {
+  if (!session || !/^[a-zA-Z0-9_-]{1,128}$/.test(session) || !cwd || !path7.isAbsolute(cwd))
+    throw new CaptureVerificationError();
+  const project = path7.resolve(cwd).replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const expected = path7.join(
+    os6.homedir(),
+    ".cursor",
+    "projects",
+    project,
+    "agent-transcripts",
+    session,
+    session + ".jsonl"
+  );
+  if (!project || file2 !== expected || await fs5.realpath(file2) !== expected)
+    throw new CaptureVerificationError();
 }
 var cursorFooter = Buffer.from('\n{"type":"turn_ended","status":"success"}\n');
 async function cursorPrefixSize(handle, size) {
@@ -27635,6 +27764,196 @@ function hasCaptureFloor(boundary) {
 }
 function needsFreshCheckpoint(boundary, receipt) {
   return receipt ? receipt.source.boundary !== boundary : hasCaptureFloor(boundary);
+}
+async function verifyPrefixes(handle, transcriptPath, size, floor, sources, includeCurrent, signal) {
+  signal?.throwIfAborted();
+  if (!Number.isSafeInteger(size) || size <= 0 || (floor?.bytes ?? 0) > size)
+    throw new Error("Invalid transcript size");
+  const transcript = digest(path7.resolve(transcriptPath));
+  const boundary = digest(JSON.stringify(floor ?? null));
+  for (const source of sources) {
+    if (source.transcript !== transcript || source.boundary !== boundary || !Number.isSafeInteger(source.bytes) || source.bytes <= (floor?.bytes ?? 0) || source.bytes > size)
+      throw new Error("Unverified transcript identity");
+  }
+  const hash3 = createHash3("sha256");
+  const buffer = Buffer.alloc(Math.min(size, HASH_CHUNK_BYTES));
+  let offset2 = 0;
+  const points = [...floor ? [floor] : [], ...sources].sort((a, b) => a.bytes - b.bytes);
+  const advance2 = async (end) => {
+    while (offset2 < end) {
+      signal?.throwIfAborted();
+      const { bytesRead } = await handle.read(
+        buffer,
+        0,
+        Math.min(buffer.length, end - offset2),
+        offset2
+      );
+      if (!bytesRead) throw new Error("Incomplete transcript prefix");
+      hash3.update(buffer.subarray(0, bytesRead));
+      offset2 += bytesRead;
+    }
+  };
+  for (const point of points) {
+    await advance2(point.bytes);
+    if (hash3.copy().digest("hex") !== point.sha256) throw new Error("Changed transcript prefix");
+  }
+  if (includeCurrent) await advance2(size);
+  signal?.throwIfAborted();
+  return { transcript, boundary, bytes: offset2, sha256: hash3.digest("hex") };
+}
+var TRANSCRIPT_SCAN_BYTES = 16 * 1024 * 1024;
+var MissedExchangeError = class extends CaptureVerificationError {
+  constructor(floor) {
+    super();
+    this.floor = floor;
+  }
+  floor;
+};
+var MAX_TURN_BYTES = 256 * 1024 * 1024;
+var MAX_SNAPSHOT_BYTES = 24 * 1024 * 1024;
+var ActiveOwnerTurnError = class extends CaptureVerificationError {
+  // Never include actual owner text in an error log or serialized diagnostic.
+  #evidence;
+  constructor(evidence) {
+    super();
+    this.#evidence = evidence;
+  }
+  get evidence() {
+    return this.#evidence;
+  }
+};
+function turnScanner(cursor, allowed, signal, currentPrompt, select) {
+  let owner = false;
+  let matched = false;
+  let completedEnd = 0;
+  let rows = 0;
+  let chars = 0;
+  const messages = [];
+  const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+  function accept(bytes, start, end) {
+    signal?.throwIfAborted();
+    if (++rows > 25e4 || bytes.length > MAX_SNAPSHOT_BYTES) throw new CaptureVerificationError();
+    const line = decoder.decode(bytes);
+    if (!line.trim()) return;
+    if (cursor && line === '{"type":"turn_ended","status":"success"}') return;
+    const row = JSON.parse(line);
+    if (bytes.length > TRANSCRIPT_SCAN_BYTES) {
+      if (cursor || row?.type !== "api-request-blob" || JSON.stringify(row) !== line)
+        throw new CaptureVerificationError();
+      return;
+    }
+    const turn = cursor ? cursorCheckpointTurn(row) : parseTranscriptTurn(row, true);
+    if (cursor && (!turn || JSON.stringify(row) !== line)) throw new CaptureVerificationError();
+    if (!turn) return;
+    select?.(line, start);
+    if (turn.harnessOnly) return;
+    if (turn.captureBlocked || turn.role === "user" && !turn.ownerEvidence)
+      throw new CaptureVerificationError();
+    if (turn.role === "user") {
+      const text2 = typeof turn.content === "string" ? turn.content : turn.content.map((part) => part.text ?? "").join("\n");
+      matched = !owner && !!currentPrompt && text2.trim() === currentPrompt.trim();
+      owner = true;
+      if (!allowed && !completedEnd) {
+        chars += text2.length;
+        if (chars <= 32e3 && messages.length < 64) messages.push(text2);
+        else chars = 32001;
+      }
+    } else if (owner && turn.phase === "commentary") {
+      matched = false;
+    } else if (owner) {
+      if (allowed && completedEnd) throw new CaptureVerificationError();
+      completedEnd = end;
+      owner = false;
+      messages.length = 0;
+    }
+  }
+  return {
+    accept,
+    result: () => ({ completedEnd, owner: owner && !matched, messages: chars <= 32e3 ? messages : [] })
+  };
+}
+async function scanSuffix(handle, size, start, cursor, signal, currentPrompt, select) {
+  if (size < start || start <= 0 || size - start > MAX_TURN_BYTES)
+    throw new CaptureVerificationError();
+  const scanner = turnScanner(cursor, select ? 1 : 0, signal, currentPrompt, select);
+  if (size === start) return scanner.result();
+  const boundary = Buffer.alloc(2);
+  if ((await handle.read(boundary, 0, 2, start - 1)).bytesRead !== 2 || boundary[0] !== 10 && boundary[1] !== 10) throw new CaptureVerificationError();
+  const block = Buffer.alloc(Math.min(HASH_CHUNK_BYTES, size - start));
+  let parts = [];
+  let lineStart = start;
+  try {
+    for (let offset2 = start; offset2 < size; ) {
+      signal?.throwIfAborted();
+      const { bytesRead } = await handle.read(block, 0, Math.min(block.length, size - offset2), offset2);
+      if (!bytesRead) throw new CaptureVerificationError();
+      const chunk = block.subarray(0, bytesRead);
+      for (let at2 = 0; at2 < bytesRead; ) {
+        const lf = chunk.indexOf(10, at2);
+        const end = lf < 0 ? bytesRead : lf;
+        if (offset2 + end - lineStart > MAX_SNAPSHOT_BYTES) throw new CaptureVerificationError();
+        const part = chunk.subarray(at2, end);
+        if (lf < 0 && offset2 + bytesRead < size) {
+          parts.push(Buffer.from(part));
+          break;
+        }
+        at2 = lf < 0 ? bytesRead : lf + 1;
+        scanner.accept(parts.length ? Buffer.concat([...parts, part]) : part, lineStart, offset2 + at2);
+        parts = [];
+        lineStart = offset2 + at2;
+      }
+      offset2 += bytesRead;
+    }
+    signal?.throwIfAborted();
+    return scanner.result();
+  } catch {
+    throw new CaptureVerificationError();
+  }
+}
+async function verifyCaptureSources(transcriptPath, sessionId, sources, signal, cwd, beforeResolve, currentPrompt) {
+  const cursor = isCursorTranscriptPath(transcriptPath);
+  if (cursor) await verifyCursorPath(transcriptPath, sessionId, cwd);
+  if (!sources.length) throw new Error("Missing recovery source");
+  const floor = await captureFloor(sessionId);
+  if (floor !== void 0 && !verifiedFloorShape(floor))
+    throw new Error("Unverified privacy floor");
+  const handle = await fs5.open(transcriptPath, fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW);
+  try {
+    const stat = await handle.stat();
+    if (!stat.isFile()) throw new Error("Invalid recovery transcript");
+    const verified = await verifyPrefixes(handle, transcriptPath, stat.size, floor, sources, !!beforeResolve, signal);
+    const covered = Math.max(...sources.map((source) => source.bytes));
+    const suffix = beforeResolve ? await scanSuffix(
+      handle,
+      stat.size,
+      covered,
+      cursor,
+      signal,
+      beforeResolve === "prompt" ? currentPrompt : void 0
+    ) : void 0;
+    let missed;
+    if (suffix?.completedEnd) {
+      const bytes = suffix.completedEnd;
+      missed = { ...await fingerprintPrefix(handle, bytes, void 0, signal), bytes, at: Date.now() };
+    }
+    if (cursor && stat.size > covered) {
+      const next = Buffer.from('{"role":"user","message":{"content":[{"type":"text","text":"<timestamp>');
+      const tail = Buffer.alloc(Math.min(next.length, stat.size - covered));
+      const { bytesRead } = await handle.read(tail, 0, tail.length, covered);
+      if (bytesRead !== tail.length || !tail.equals(next) && !tail.equals(cursorFooter.subarray(1)))
+        throw new CaptureVerificationError();
+    }
+    if (await currentCaptureBoundary(sessionId) !== sources[0].boundary || !await unchangedTranscript(handle, transcriptPath, stat))
+      throw new Error("Recovery transcript changed");
+    signal?.throwIfAborted();
+    if (missed) throw new MissedExchangeError(missed);
+    if (suffix?.owner) {
+      if (!suffix.messages.length) throw new CaptureVerificationError();
+      throw new ActiveOwnerTurnError({ messages: suffix.messages, source: verified });
+    }
+  } finally {
+    await handle.close();
+  }
 }
 async function checkPrivateAllowed(api, accountId, timeoutMs = 3e3) {
   try {
@@ -27905,25 +28224,32 @@ var CheckpointInputJournal = class extends CheckpointJournal {
     );
   }
   async sessionHasPending() {
+    return await this.sessionRoutingHint() === "pending";
+  }
+  // The index can only send a hook to the scoped resolver. Never treat a
+  // receipt filename as evidence of the current project, version or access.
+  async sessionRoutingHint() {
     const directory = this.indexDirectory();
     let scopes;
     try {
-      if (!(await fs6.lstat(directory)).isDirectory()) return true;
+      if (!(await fs6.lstat(directory)).isDirectory()) return "pending";
       scopes = await fs6.readdir(directory);
     } catch (error40) {
-      if (error40.code === "ENOENT") return false;
+      if (error40.code === "ENOENT") return "none";
       throw error40;
     }
-    if (scopes.length > 16) return true;
+    if (scopes.length > 16) return "pending";
+    let receipt = false;
     for (const scope of scopes) {
-      if (!/^[a-f0-9]{64}$/.test(scope)) return true;
+      if (!/^[a-f0-9]{64}$/.test(scope)) return "pending";
       const route = path8.join(path8.dirname(this.directory), scope);
-      if (!(await fs6.lstat(route)).isDirectory() || (await fs6.readdir(route)).some(
-        (name) => name.endsWith(".input") || name.endsWith(".uncertain")
-      ))
-        return true;
+      if (!(await fs6.lstat(route)).isDirectory()) return "pending";
+      for (const name of await fs6.readdir(route)) {
+        if (name.endsWith(".input") || name.endsWith(".uncertain")) return "pending";
+        if (name.endsWith(".receipt")) receipt = true;
+      }
     }
-    return false;
+    return receipt ? "receipt" : "none";
   }
   /** Only an interrupted *first* create is eligible to move to a new
    * namespace. A read anchor, another indexed route, a deferred decision,
@@ -27966,7 +28292,7 @@ var CheckpointInputJournal = class extends CheckpointJournal {
     const encoded = JSON.stringify(record2);
     if (Buffer.byteLength(encoded) > 160 * 1024) throw new CheckpointInputCapacityError();
     await this.safeDirectory(true);
-    if (suffix === "input" || suffix === "receipt" && record2.uncertain === true) {
+    if (suffix === "input" || suffix === "receipt") {
       const index = this.indexDirectory();
       await fs6.mkdir(index, { recursive: true, mode: 448 });
       if (!(await fs6.lstat(index)).isDirectory()) throw new Error("Invalid checkpoint index");
@@ -28614,7 +28940,7 @@ function agentDevice() {
 var cachedAgentVersion = null;
 function agentVersion() {
   if (cachedAgentVersion) return cachedAgentVersion;
-  cachedAgentVersion = "0.2.125";
+  cachedAgentVersion = "0.2.126";
   return cachedAgentVersion;
 }
 function agentCapabilities() {
@@ -30398,7 +30724,7 @@ async function takePendingBundle(cwd, host, match) {
       });
       continue;
     }
-    if (bundle.cwd !== cwd || bundle.host !== host) continue;
+    if (bundle.cwd !== cwd || bundle.host !== host || bundle.hook_render?.active_turn) continue;
     if (bundle.inline_only || bundle.hook_render?.project_only || bundle.hook_render?.checkpoint_protected) {
       if (!match?.nonce || !match.sessionId || match.task === void 0 || bundle.inline_only !== true || bundle.hook_render?.complete !== false || bundle.hook_render.checkpoint_protected && (bundle.hook_render.project_only || bundle.rendered !== PROTECTED_CHECKPOINT_MESSAGE) || bundle.task !== "" || bundle.session_id !== null || bundle.stale || bundle.checkpoint_key || bundle.audit_id || path15.resolve(file2) !== path15.resolve(
         canonicalPendingBundlePathFor(
@@ -30492,6 +30818,7 @@ async function runResolveWithBudget(opts) {
     }
   }
   const nonce = crypto5.randomUUID();
+  const localTurn = !level && !!opts.sessionId && !!opts.transcriptPath;
   const clipped = task !== opts.task.trim();
   const reserve = opts.host === "claude-code" && opts.claudeCheckpointReserve && opts.sessionId && !level && opts.budgetMs === void 0 && !process.env.MEMLIN_RESOLVE_BUDGET_MS ? Math.max(0, Math.floor(CLAUDE_CHECKPOINT_CUTOFF_MS - startupMs) - budget) : 0;
   const outputFile = (level || clipped ? canonicalPendingBundlePathFor : pendingBundlePathFor)(
@@ -30538,7 +30865,7 @@ async function runResolveWithBudget(opts) {
         // Detached + no shared stdio: when the caller stops waiting, the
         // child owns its own lifetime and finishes in the background.
         detached: true,
-        stdio: level || reserve ? ["ignore", "ignore", "ignore", "ipc"] : "ignore"
+        stdio: level || reserve || localTurn ? ["ignore", "ignore", "ignore", "ipc"] : "ignore"
       });
     } catch {
       resolve({ bundle: null, stillRunning: false });
@@ -30546,13 +30873,14 @@ async function runResolveWithBudget(opts) {
     }
     let settled = false;
     let claimInFlight = null;
-    if (level) {
+    let inlineClaim;
+    if (level || localTurn) {
       child.once("message", (message) => {
         const b = message?.bundle;
-        if (settled || !b || message.nonce !== nonce || !b.inline_only || b.stale || b.audit_id || b.task !== task || b.host !== opts.host || b.cwd !== opts.cwd || b.session_id !== (opts.sessionId ?? null) || b.context_generation !== generation || b.capture_boundary !== boundary || typeof b.rendered !== "string" || !b.rendered.trim())
+        if (settled || !b || message.nonce !== nonce || !b.inline_only || (level ? !!b.hook_render?.active_turn : !b.hook_render?.active_turn || !b.access || b.hook_render.complete !== false || !!b.checkpoint_key || b.hook_render.project_only || b.hook_render.checkpoint_protected) || b.stale || b.audit_id || b.task !== task || b.host !== opts.host || b.cwd !== opts.cwd || b.session_id !== (opts.sessionId ?? null) || b.context_generation !== generation || b.capture_boundary !== boundary || typeof b.rendered !== "string" || !b.rendered.trim())
           return;
-        claimInFlight = (async () => {
-          if (await hookCaptureLevel(opts.cwd, opts.sessionId) !== level || opts.sessionId && !await sameCaptureBoundary(opts.sessionId, boundary) || !resolveAccessCurrent(b.access) || !contextGenerationMatches(b, generation) || Date.now() - started >= budget)
+        inlineClaim = (async () => {
+          if (await hookCaptureLevel(opts.cwd, opts.sessionId) !== level || opts.sessionId && !await sameCaptureBoundary(opts.sessionId, boundary) || hasCaptureGap(opts.host, opts.sessionId) || !resolveAccessCurrent(b.access) || !contextGenerationMatches(b, generation) || Date.now() - started >= budget)
             return null;
           return b;
         })().catch(() => null);
@@ -30560,6 +30888,7 @@ async function runResolveWithBudget(opts) {
       });
     }
     const claimBundle = () => {
+      if (inlineClaim) return inlineClaim;
       if (claimInFlight) return claimInFlight;
       if (level) return Promise.resolve(null);
       claimInFlight = takePendingBundle(opts.cwd, opts.host, {
@@ -36790,7 +37119,7 @@ async function checkpointDeliveryState(identity) {
     receipt
   };
 }
-async function localCheckpointKey(cwd, sessionId, host = process.env.MEMLIN_HOST ?? "claude-code") {
+async function localCheckpointKey(cwd, sessionId, host = process.env.MEMLIN_HOST ?? "claude-code", transcriptPath, currentPrompt) {
   if (!sessionId || hasCaptureGap(host, sessionId)) return null;
   const config2 = await readConfig();
   const overlay = await findWorkspaceBinding(cwd);
@@ -36806,8 +37135,21 @@ async function localCheckpointKey(cwd, sessionId, host = process.env.MEMLIN_HOST
     sessionId,
     captureBoundary: await currentCaptureBoundary(sessionId)
   };
-  const key = (await checkpointDeliveryState(scope))?.key;
-  if (!key) return null;
+  const state = await checkpointDeliveryState(scope);
+  if (!state) return null;
+  const { key, receipt } = state;
+  if (receipt) {
+    if (!transcriptPath) return null;
+    await verifyCaptureSources(
+      transcriptPath,
+      sessionId,
+      [receipt.source],
+      AbortSignal.timeout(650),
+      cwd,
+      "prompt",
+      currentPrompt
+    );
+  }
   const access = readResolveAccess({ ...scope, cwd, host });
   if (!access?.generation) return null;
   if (access.generation !== INITIAL_CONTEXT_GENERATION) {
@@ -36824,7 +37166,7 @@ var PLUGIN_RUNTIME_TIMEOUT_MS = 150;
 var VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:[-+][0-9A-Za-z.-]+)?$/;
 var HOSTS3 = /* @__PURE__ */ new Set(["cursor", "antigravity", "codex", "claude-code", "windsurf", "vscode"]);
 function ownVersion() {
-  const version3 = "0.2.125";
+  const version3 = "0.2.126";
   return typeof version3 === "string" && VERSION.test(version3) ? version3 : null;
 }
 async function reportPluginRuntime(report) {
@@ -37001,7 +37343,7 @@ async function main() {
   try {
     const state = await readState();
     const continuation = continuationForPrompt(state, prompt, cwd, "claude-code", sessionId);
-    if (fresh && continuation?.checkpoint_key && continuation.checkpoint_key === await localCheckpointKey(cwd, sessionId)) {
+    if (fresh && continuation?.checkpoint_key && continuation.checkpoint_key === await localCheckpointKey(cwd, sessionId, "claude-code", payload.transcript_path, prompt)) {
       emitContext(scribeNotice + buildContinuityMarker(continuation.audit_id));
       return;
     }

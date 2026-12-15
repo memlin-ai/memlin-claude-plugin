@@ -27418,7 +27418,7 @@ var init_capture_gap = __esm({
   "packages/plugin-core/dist/capture-gap.js"() {
     "use strict";
     init_context_generation();
-    INCOMPLETE_CHECKPOINT_MESSAGE = "Memlin could not verify the latest conversation checkpoint. An earlier objective may have been changed or cancelled. Do not resume it from a pointer, summary, or project activity. Follow the latest explicit owner instructions. If the task is unclear, ask the owner to restate it. Do not repeat memlin_resolve_task. Only after confirming the account and project, use permitted project-scoped Memlin reads to check the current overview, feature ownership, affected functions and exceptions. Report access denials.";
+    INCOMPLETE_CHECKPOINT_MESSAGE = "Memlin could not verify the latest conversation checkpoint. An earlier objective may have been changed or cancelled. Do not resume it from a pointer, summary, or project activity. Follow the latest explicit owner instructions. If the task is unclear, ask the owner to restate the objective, current rules, restrictions and next step together. For a new assignment, start with \u201CNew objective:\u201D and include the full scope. If verification keeps failing, start a new session with those instructions. Do not repeat memlin_resolve_task. Only after confirming the account and project, use permitted project-scoped Memlin reads to check the current overview, feature ownership, affected functions and exceptions. Report access denials.";
     INCOMPLETE_CHECKPOINT_CONTEXT = "<memlin-context-incomplete>\n" + INCOMPLETE_CHECKPOINT_MESSAGE + "\n</memlin-context-incomplete>\n";
     hash = (value) => createHash2("sha256").update(JSON.stringify(value)).digest("hex");
     folder = (session) => path9.join(os7.homedir(), ".config", "memlin", "checkpoint-gaps", hash(session));
@@ -27602,7 +27602,7 @@ function isPrivateAllowedWrite(method, pathAndQuery) {
   const pathOnly = pathAndQuery.split("?")[0];
   return PRIVATE_ALLOWED_WRITES.includes(`${method} ${pathOnly}`);
 }
-var PRIVATE_HEADER, PRIVATE_UNTIL_HEADER, PRIVATE_LEVEL_HEADER, READ_ONLY_BLOCKED_PREFIXES, READ_ONLY_ALLOWED_WRITES, PRIVATE_TTL_MS, CLEAR_INHERIT_WINDOW_MS, PRIVATE_ALLOWED_WRITES, DENIED_TTL_MS, HASH_CHUNK_BYTES, cursorFooter, digest, INITIAL_BOUNDARY, READ_ONLY_ON_NOTICE, PRIVATE_ON_NOTICE;
+var PRIVATE_HEADER, PRIVATE_UNTIL_HEADER, PRIVATE_LEVEL_HEADER, READ_ONLY_BLOCKED_PREFIXES, READ_ONLY_ALLOWED_WRITES, PRIVATE_TTL_MS, CLEAR_INHERIT_WINDOW_MS, PRIVATE_ALLOWED_WRITES, DENIED_TTL_MS, HASH_CHUNK_BYTES, cursorFooter, digest, INITIAL_BOUNDARY, TRANSCRIPT_SCAN_BYTES, MAX_TURN_BYTES, MAX_SNAPSHOT_BYTES, READ_ONLY_ON_NOTICE, PRIVATE_ON_NOTICE;
 var init_private_mode = __esm({
   "packages/plugin-core/dist/private-mode.js"() {
     "use strict";
@@ -27636,6 +27636,9 @@ var init_private_mode = __esm({
     cursorFooter = Buffer.from('\n{"type":"turn_ended","status":"success"}\n');
     digest = (text2) => createHash3("sha256").update(text2).digest("hex");
     INITIAL_BOUNDARY = digest(JSON.stringify(null));
+    TRANSCRIPT_SCAN_BYTES = 16 * 1024 * 1024;
+    MAX_TURN_BYTES = 256 * 1024 * 1024;
+    MAX_SNAPSHOT_BYTES = 24 * 1024 * 1024;
     READ_ONLY_ON_NOTICE = "Memlin read-only mode is ON for this session. Memlin context still loads and your team still sees this work, but nothing changes team memory: no scribe capture, no memory proposals, no saved memories, skills or decisions. Turn it off with /memlin-private off. It ends with the session.";
     PRIVATE_ON_NOTICE = "Memlin private mode is ON for this session. Memlin context still loads, but nothing from this session is saved: no scribe capture, no plan sync, no activity, no audit. Turn it off with /memlin-private off. It ends with the session.";
   }
@@ -27999,7 +28002,7 @@ function agentDevice() {
 }
 function agentVersion() {
   if (cachedAgentVersion) return cachedAgentVersion;
-  cachedAgentVersion = "0.2.125";
+  cachedAgentVersion = "0.2.126";
   return cachedAgentVersion;
 }
 function agentCapabilities() {
@@ -29858,6 +29861,11 @@ var init_auto_bind = __esm({
 // packages/plugin-core/dist/project-resolver.js
 import { existsSync, promises as fs11, readdirSync as readdirSync2, readFileSync as readFileSync4, lstatSync } from "node:fs";
 import path15 from "node:path";
+function checkpointRouteConfirmed(resolved, accountPinned) {
+  if (resolved.lookup_failed || resolved.server_failure || resolved.reason === "config")
+    return false;
+  return resolved.project_id ? !!resolved.account_id : accountPinned && !resolved.hasGitRemote;
+}
 function allowAccountMismatch(env = process.env) {
   const v = env[ALLOW_ACCOUNT_MISMATCH_ENV];
   return v === "1" || v === "true" || v === "yes";
@@ -31309,7 +31317,7 @@ var PLUGIN_RUNTIME_TIMEOUT_MS = 150;
 var VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:[-+][0-9A-Za-z.-]+)?$/;
 var HOSTS3 = /* @__PURE__ */ new Set(["cursor", "antigravity", "codex", "claude-code", "windsurf", "vscode"]);
 function ownVersion() {
-  const version2 = "0.2.125";
+  const version2 = "0.2.126";
   return typeof version2 === "string" && VERSION.test(version2) ? version2 : null;
 }
 async function reportPluginRuntime(report) {
@@ -31449,38 +31457,74 @@ async function buildSessionBanner(binding, opts = { authenticated: true }) {
 
 // packages/plugin-core/dist/handoffs.js
 init_host();
+init_private_mode();
+init_project_resolver();
 init_session_feature();
 import { createHash as createHash5 } from "node:crypto";
+async function sessionHandoffContext(ctx, resolved, sessionId, host) {
+  const { config: config2, workspaceBound } = ctx;
+  if (!sessionId || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/.test(sessionId) || resolveHost().kind !== host || ctx.privateSession || !checkpointRouteConfirmed(resolved, workspaceBound && !config2.project_id) || (resolved.project_id ? !["local-path", "git-remote"].includes(resolved.reason) : resolved.reason !== "none") || resolved.lookup_denied || accountBindingHazard(resolved) !== "none" || workspaceBound && (resolved.account_id && resolved.account_id !== config2.account_id || config2.project_id && resolved.project_id !== config2.project_id))
+    return null;
+  const accountId = effectiveAccountId({
+    configAccountId: config2.account_id,
+    resolvedAccountId: resolved.account_id
+  });
+  const stillAllowed = async () => await captureLevel(sessionId, Date.now(), accountId) !== "private";
+  if (!await stillAllowed()) return null;
+  const pickup = host === "codex" ? offerPendingHandoffContext : acceptPendingHandoffContext;
+  return pickup(ctx.api, resolved.project_id, { accountId, sessionId, stillAllowed });
+}
 async function acceptPendingHandoffContext(api, projectId, opts = {}) {
   const { handoffs } = await listPendingHandoffs(api, projectId, opts, 1);
   return acceptListedHandoff(api, handoffs[0], opts);
 }
-function listPendingHandoffs(api, projectId, opts, limit) {
-  return api.listHandoffs(
+var WAITING_HANDOFFS_SHOWN = 3;
+async function offerPendingHandoffContext(api, projectId, opts = {}) {
+  const { handoffs } = await listPendingHandoffs(api, projectId, opts, WAITING_HANDOFFS_SHOWN + 1);
+  const addressed = opts.sessionId ? handoffs.find((handoff) => handoff.target_session_id === opts.sessionId) : void 0;
+  if (addressed) return acceptListedHandoff(api, addressed, opts);
+  const waiting = handoffs.filter((handoff) => !handoff.target_session_id);
+  return waiting.length > 0 ? renderWaitingHandoffs(waiting) : null;
+}
+async function listPendingHandoffs(api, projectId, opts, limit) {
+  const host = resolveHost().kind;
+  const { handoffs } = await api.listHandoffs(
     {
       project_id: projectId ?? null,
-      target_agent_kind: resolveHost().kind,
+      target_agent_kind: host,
       ...opts.sessionId ? { target_session_id: opts.sessionId } : {},
       status: "pending",
       limit
     },
     opts.accountId ? { accountId: opts.accountId } : {}
   );
+  if (handoffs.length && opts.stillAllowed && !await opts.stillAllowed()) return { handoffs: [] };
+  return {
+    handoffs: handoffs.filter((packet) => {
+      if (packet.status !== "pending" || packet.target_agent_kind !== host || packet.target_session_id != null && packet.target_session_id !== opts.sessionId)
+        return false;
+      if (packet.kind === "thought_handoff_v2")
+        return (packet.project_id === null || packet.project_id === projectId) && verifiedThought(packet, opts);
+      return !!projectId && packet.project_id === projectId;
+    })
+  };
+}
+function verifiedThought(packet, opts) {
+  if (!opts.sessionId || !opts.accountId || !packet.target_agent_installation_id || packet.packet_truncated || typeof packet.packet_markdown !== "string")
+    return false;
+  const frozen = packet.packet_markdown.split("\n").at(-1) ?? "";
+  if (createHash5("sha256").update(frozen, "utf8").digest("hex") !== packet.context_bundle_id)
+    return false;
+  try {
+    const context = JSON.parse(frozen);
+    const home = context.manifest?.home;
+    return context.version === 2 && context.audience === "private" && context.account_id === opts.accountId && home?.type === (packet.project_id === null ? "account" : "project") && home.id === (packet.project_id ?? opts.accountId);
+  } catch {
+    return false;
+  }
 }
 async function acceptListedHandoff(api, handoff, opts) {
-  if (!handoff || handoff.packet_truncated) return null;
-  if (handoff.kind === "thought_handoff_v2") {
-    const frozen = handoff.packet_markdown.split("\n").at(-1) ?? "";
-    if (createHash5("sha256").update(frozen, "utf8").digest("hex") !== handoff.context_bundle_id)
-      return null;
-    try {
-      const context = JSON.parse(frozen);
-      if (context.version !== 2 || context.audience !== "private" || opts.accountId && context.account_id !== opts.accountId)
-        return null;
-    } catch {
-      return null;
-    }
-  }
+  if (!handoff || handoff.packet_truncated || !handoff.packet_markdown?.trim()) return null;
   const accepted = await api.updateHandoff(handoff.id, "accept", {
     ...opts.accountId ? { accountId: opts.accountId } : {},
     ...opts.sessionId ? { sessionId: opts.sessionId } : {}
@@ -31510,6 +31554,25 @@ function renderHandoffContext(handoff, activeFeatureId) {
     `handoff_id: ${handoff.id}`,
     ...activeFeatureId ? [`active_feature_id: ${activeFeatureId}`] : [],
     "</memlin-handoff>"
+  ].join("\n");
+}
+function renderWaitingHandoffs(waiting) {
+  const shown = waiting.slice(0, WAITING_HANDOFFS_SHOWN);
+  const more = waiting.length - shown.length;
+  return [
+    "<memlin-handoffs-waiting>",
+    "# Work is waiting for this agent in this project. None of it is accepted,",
+    "# and it is not part of the current task.",
+    "# Take a handoff only when the person asks for that work. Then call",
+    '# memlin_update_handoff with action "accept" and its handoff_id, read the',
+    "# full packet with memlin_get_handoff, and mark it complete when finished.",
+    "# Otherwise leave it waiting. Never accept one in a scheduled run.",
+    ...shown.map((handoff) => {
+      const title = (handoff.task.split("\n")[0] ?? "").trim().slice(0, 140);
+      return `- ${title} (handoff_id: ${handoff.id}, sent ${handoff.created_at.slice(0, 10)})`;
+    }),
+    ...more > 0 ? ["- and more: list them with memlin_list_handoffs"] : [],
+    "</memlin-handoffs-waiting>"
   ].join("\n");
 }
 
@@ -31901,7 +31964,7 @@ async function takePendingBundle(cwd, host, match) {
       });
       continue;
     }
-    if (bundle.cwd !== cwd || bundle.host !== host) continue;
+    if (bundle.cwd !== cwd || bundle.host !== host || bundle.hook_render?.active_turn) continue;
     if (bundle.inline_only || bundle.hook_render?.project_only || bundle.hook_render?.checkpoint_protected) {
       if (!match?.nonce || !match.sessionId || match.task === void 0 || bundle.inline_only !== true || bundle.hook_render?.complete !== false || bundle.hook_render.checkpoint_protected && (bundle.hook_render.project_only || bundle.rendered !== PROTECTED_CHECKPOINT_MESSAGE) || bundle.task !== "" || bundle.session_id !== null || bundle.stale || bundle.checkpoint_key || bundle.audit_id || path24.resolve(file2) !== path24.resolve(
         canonicalPendingBundlePathFor(
@@ -31995,6 +32058,7 @@ async function runResolveWithBudget(opts) {
     }
   }
   const nonce = crypto7.randomUUID();
+  const localTurn = !level && !!opts.sessionId && !!opts.transcriptPath;
   const clipped = task !== opts.task.trim();
   const reserve = opts.host === "claude-code" && opts.claudeCheckpointReserve && opts.sessionId && !level && opts.budgetMs === void 0 && !process.env.MEMLIN_RESOLVE_BUDGET_MS ? Math.max(0, Math.floor(CLAUDE_CHECKPOINT_CUTOFF_MS - startupMs) - budget) : 0;
   const outputFile = (level || clipped ? canonicalPendingBundlePathFor : pendingBundlePathFor)(
@@ -32041,7 +32105,7 @@ async function runResolveWithBudget(opts) {
         // Detached + no shared stdio: when the caller stops waiting, the
         // child owns its own lifetime and finishes in the background.
         detached: true,
-        stdio: level || reserve ? ["ignore", "ignore", "ignore", "ipc"] : "ignore"
+        stdio: level || reserve || localTurn ? ["ignore", "ignore", "ignore", "ipc"] : "ignore"
       });
     } catch {
       resolve({ bundle: null, stillRunning: false });
@@ -32049,13 +32113,14 @@ async function runResolveWithBudget(opts) {
     }
     let settled = false;
     let claimInFlight = null;
-    if (level) {
+    let inlineClaim;
+    if (level || localTurn) {
       child.once("message", (message) => {
         const b = message?.bundle;
-        if (settled || !b || message.nonce !== nonce || !b.inline_only || b.stale || b.audit_id || b.task !== task || b.host !== opts.host || b.cwd !== opts.cwd || b.session_id !== (opts.sessionId ?? null) || b.context_generation !== generation || b.capture_boundary !== boundary || typeof b.rendered !== "string" || !b.rendered.trim())
+        if (settled || !b || message.nonce !== nonce || !b.inline_only || (level ? !!b.hook_render?.active_turn : !b.hook_render?.active_turn || !b.access || b.hook_render.complete !== false || !!b.checkpoint_key || b.hook_render.project_only || b.hook_render.checkpoint_protected) || b.stale || b.audit_id || b.task !== task || b.host !== opts.host || b.cwd !== opts.cwd || b.session_id !== (opts.sessionId ?? null) || b.context_generation !== generation || b.capture_boundary !== boundary || typeof b.rendered !== "string" || !b.rendered.trim())
           return;
-        claimInFlight = (async () => {
-          if (await hookCaptureLevel(opts.cwd, opts.sessionId) !== level || opts.sessionId && !await sameCaptureBoundary(opts.sessionId, boundary) || !resolveAccessCurrent(b.access) || !contextGenerationMatches(b, generation) || Date.now() - started >= budget)
+        inlineClaim = (async () => {
+          if (await hookCaptureLevel(opts.cwd, opts.sessionId) !== level || opts.sessionId && !await sameCaptureBoundary(opts.sessionId, boundary) || hasCaptureGap(opts.host, opts.sessionId) || !resolveAccessCurrent(b.access) || !contextGenerationMatches(b, generation) || Date.now() - started >= budget)
             return null;
           return b;
         })().catch(() => null);
@@ -32063,6 +32128,7 @@ async function runResolveWithBudget(opts) {
       });
     }
     const claimBundle = () => {
+      if (inlineClaim) return inlineClaim;
       if (claimInFlight) return claimInFlight;
       if (level) return Promise.resolve(null);
       claimInFlight = takePendingBundle(opts.cwd, opts.host, {
@@ -32341,7 +32407,8 @@ async function main() {
       project_name: null,
       account_id: null,
       reason: "none",
-      hasGitRemote: false
+      hasGitRemote: false,
+      lookup_failed: true
     };
   }
   const accountName = await resolveBannerAccountName({
@@ -32458,11 +32525,9 @@ async function main() {
     emitContext(banner + "\n");
   }
   const isFreshSession = payload?.source === void 0 || payload.source === "startup";
-  if (isFreshSession) {
+  if (isFreshSession && path25.resolve(cwd) === path25.resolve(process.cwd())) {
     try {
-      const handoffContext = await acceptPendingHandoffContext(api, resolved.project_id, {
-        ...payload?.session_id ? { sessionId: payload.session_id } : {}
-      });
+      const handoffContext = await sessionHandoffContext(ctx, resolved, sessionId, "claude-code");
       if (handoffContext) emitContext(`${handoffContext}
 `);
     } catch {
