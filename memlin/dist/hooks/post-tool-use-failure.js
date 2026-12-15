@@ -8450,7 +8450,6 @@ var init_conversation_context = __esm({
   "packages/shared/dist/conversation-context.js"() {
     "use strict";
     init_goal_criteria();
-    init_constants();
     init_current_work();
     STATUS_REQUEST = /^\s*(?:what(?: is|['’]?s)? (?:next|left|remaining|the status)|what else is (?:left|remaining)|where (?:are we|did we leave off|does (?:this|it) stand)|status(?: update)?|how (?:are we doing|is it going))(?: please)?\s*[?.!]*$/i;
     REFERENCE_ONLY_TURN_PATTERNS = [
@@ -25699,6 +25698,13 @@ var init_project_screen_inventory = __esm({
   }
 });
 
+// packages/shared/dist/capture-candidates.js
+var init_capture_candidates = __esm({
+  "packages/shared/dist/capture-candidates.js"() {
+    "use strict";
+  }
+});
+
 // packages/shared/dist/index.js
 var init_dist = __esm({
   "packages/shared/dist/index.js"() {
@@ -25816,6 +25822,7 @@ var init_dist = __esm({
     init_native_workflow_task_connection();
     init_persona_evidence_files();
     init_project_screen_inventory();
+    init_capture_candidates();
   }
 });
 
