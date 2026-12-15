@@ -8576,28 +8576,49 @@ var init_current_work = __esm({
 });
 
 // packages/shared/dist/conversation-context.js
+function isReferenceOnlyTurn(task) {
+  return REFERENCE_ONLY_TURN_PATTERNS.some((pattern) => pattern.test(task.trim()));
+}
+var STATUS_REQUEST, REFERENCE_ONLY_TURN_PATTERNS;
 var init_conversation_context = __esm({
   "packages/shared/dist/conversation-context.js"() {
     "use strict";
     init_goal_criteria();
     init_current_work();
+    STATUS_REQUEST = /^\s*(?:what(?: is|['’]?s)? (?:next|left|remaining|the status)|where (?:are we|did we leave off)|status(?: update)?|how (?:are we doing|is it going))(?: please)?\s*[?.!]*$/i;
+    REFERENCE_ONLY_TURN_PATTERNS = [
+      /^\s*(yes|no|yeah|yep|nope|ok|okay|sure|right|sounds good|got it)\s*[?.!]*$/i,
+      /^\s*(?:(?:yes|yeah|yep|ok|okay|sure|right|sounds good)[,;:]?\s+)?(?:please\s+)?(continue|keep going|go on|go ahead|proceed|try again|one more time|tell me more)(?:\s+please)?\s*[?.!]*$/i,
+      /^\s*(?:(?:yes|yeah|yep|ok|okay|sure|right|sounds good)[,;:]?\s+)?(?:(?:can|could|would|will)\s+you\s+)?(?:please\s+)?(do|fix|change|update|ship|deploy|release|merge|apply|open|show|explain|expand|remove|delete|revert|retry|run|test|review|check)\s+(it|that|this|them|those|these|the same)(?:\s+please)?\s*[?.!]*$/i,
+      /^\s*(explain|show me|expand|elaborate)\s+(that|this|it|more)\s*[?.!]*$/i,
+      /^\s*(why|how|how so|where|when|which one|show me|more|and the tests)\s*[?.!]*$/i,
+      STATUS_REQUEST,
+      /^\s*(the (first|second|third|last|other) one|option\s+(one|two|three|[1-3]))\s*[?.!]*$/i
+    ];
   }
 });
 
 // packages/shared/dist/session-context.js
-var SourceHash, QuoteSource, PENDING_OWNER_TEXT_MAX, SessionContextSchema, SESSION_CAPTURE_MESSAGE_MAX_CHARS, SESSION_CAPTURE_REQUEST_MAX_BYTES, SessionContextCaptureRequestSchema, SessionContextProposalSchema;
+var SourceHash, QuoteSource, Correction, PENDING_OWNER_TEXT_MAX, SessionContextSchema, SESSION_CAPTURE_MESSAGE_MAX_CHARS, SESSION_CAPTURE_REQUEST_MAX_BYTES, SessionContextCaptureRequestSchema, SessionContextProposalSchema;
 var init_session_context = __esm({
   "packages/shared/dist/session-context.js"() {
     "use strict";
     init_zod();
+    init_conversation_context();
     SourceHash = external_exports.string().regex(/^[a-f0-9]{64}$/);
     QuoteSource = external_exports.union([external_exports.literal("current"), external_exports.number().int().min(0).max(2)]);
+    Correction = external_exports.string().min(3).max(240).refine(
+      (quote) => quote.length >= 12 || quote.trim() === quote && new RegExp("\\p{L}", "u").test(quote) && !/[\r\n?？]/u.test(quote) && !isReferenceOnlyTurn(quote) && !/^(?:stop|cancel it|thanks?|thx|hi|hello|approved|done|no (?:thanks?|problem|worries|idea))[!.]*$/i.test(
+        quote
+      ),
+      "short correction must be a substantive constraint"
+    );
     PENDING_OWNER_TEXT_MAX = 1200;
     SessionContextSchema = external_exports.object({
       format: external_exports.literal(1),
       objective: external_exports.string().min(12).max(600).nullable(),
       objective_source: SourceHash.nullable(),
-      corrections: external_exports.array(external_exports.string().min(12).max(240)).max(4),
+      corrections: external_exports.array(Correction).max(4),
       correction_sources: external_exports.array(SourceHash).max(4),
       last_message: SourceHash,
       uncertain: external_exports.boolean(),
@@ -8613,7 +8634,9 @@ var init_session_context = __esm({
     SessionContextCaptureRequestSchema = external_exports.object({
       project_id: external_exports.string().uuid().nullable(),
       user_message: external_exports.string().min(1).max(SESSION_CAPTURE_MESSAGE_MAX_CHARS),
-      previous: SessionContextSchema.nullable()
+      previous: SessionContextSchema.nullable(),
+      // Legacy clients reject correction quotes shorter than 12 characters.
+      short_corrections: external_exports.literal(true).optional()
     }).strict();
     SessionContextProposalSchema = external_exports.object({
       action: external_exports.enum(["retain", "replace", "clear"]),
@@ -8626,12 +8649,7 @@ var init_session_context = __esm({
       // Explicit acknowledgement prevents an older/incomplete extractor from
       // silently dropping the saved queue when it only reads the newest turn.
       processed_pending: external_exports.number().int().min(0).max(3).optional(),
-      corrections: external_exports.array(
-        external_exports.union([
-          external_exports.string().min(12).max(240),
-          external_exports.object({ quote: external_exports.string().min(12).max(240), source: QuoteSource }).strict()
-        ])
-      ).max(4)
+      corrections: external_exports.array(external_exports.union([Correction, external_exports.object({ quote: Correction, source: QuoteSource }).strict()])).max(4)
     }).strict();
   }
 });
@@ -27356,7 +27374,7 @@ function agentDevice() {
 var cachedAgentVersion = null;
 function agentVersion() {
   if (cachedAgentVersion) return cachedAgentVersion;
-  cachedAgentVersion = "0.2.121";
+  cachedAgentVersion = "0.2.122";
   return cachedAgentVersion;
 }
 function agentCapabilities() {
@@ -28887,7 +28905,7 @@ async function getApi(opts = {}) {
     overlay
   );
   const apiUrl = resolveServiceApiUrl(config2);
-  const level = await captureLevel(void 0, void 0, config2.account_id);
+  const level = await captureLevel(opts.sessionId, void 0, opts.captureAccountId ?? config2.account_id);
   const privateSession = level === "private";
   const readOnlySession = level === "read_only";
   const api = new MemlinApiClient({
