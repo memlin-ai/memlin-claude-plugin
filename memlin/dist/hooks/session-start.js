@@ -20919,6 +20919,13 @@ var init_job_dispatch = __esm({
   }
 });
 
+// packages/shared/dist/inbox-triage-request.js
+var init_inbox_triage_request = __esm({
+  "packages/shared/dist/inbox-triage-request.js"() {
+    "use strict";
+  }
+});
+
 // packages/shared/dist/proposal-lifecycle.js
 var init_proposal_lifecycle = __esm({
   "packages/shared/dist/proposal-lifecycle.js"() {
@@ -26421,6 +26428,7 @@ var init_dist = __esm({
     init_model_price_promotion();
     init_update_feed();
     init_job_dispatch();
+    init_inbox_triage_request();
     init_proposal_lifecycle();
     init_model_lifecycle_parser();
     init_model_current_parser();
@@ -27974,7 +27982,7 @@ function agentDevice() {
 }
 function agentVersion() {
   if (cachedAgentVersion) return cachedAgentVersion;
-  cachedAgentVersion = "0.2.123";
+  cachedAgentVersion = "0.2.124";
   return cachedAgentVersion;
 }
 function agentCapabilities() {
@@ -29600,6 +29608,10 @@ async function getApi(opts = {}) {
     privateSession,
     readOnlySession
   };
+}
+async function hookCaptureLevel(cwd, sessionId) {
+  const [config2, overlay] = await Promise.all([readConfig(), findWorkspaceBinding(cwd)]);
+  return captureLevel(sessionId ?? null, Date.now(), overlay?.binding.account_id ?? config2?.account_id);
 }
 async function hookAuthRefusal(opts) {
   try {
@@ -31274,7 +31286,7 @@ var PLUGIN_RUNTIME_TIMEOUT_MS = 150;
 var VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:[-+][0-9A-Za-z.-]+)?$/;
 var HOSTS3 = /* @__PURE__ */ new Set(["cursor", "antigravity", "codex", "claude-code", "windsurf", "vscode"]);
 function ownVersion() {
-  const version2 = "0.2.123";
+  const version2 = "0.2.124";
   return typeof version2 === "string" && VERSION.test(version2) ? version2 : null;
 }
 async function reportPluginRuntime(report) {
@@ -31730,6 +31742,7 @@ init_private_mode();
 // packages/plugin-core/dist/checkpoint-journal.js
 init_dist();
 init_atomic_rename();
+init_state();
 import { constants as constants5, promises as fs16 } from "node:fs";
 import { createHash as createHash6, randomUUID as randomUUID8 } from "node:crypto";
 import os19 from "node:os";
@@ -31744,6 +31757,7 @@ init_workspace_binding();
 // packages/plugin-core/dist/pending-bundle.js
 init_atomic_rename();
 init_capture_gap();
+init_client();
 init_private_mode();
 init_context_generation();
 import { spawn as spawn2 } from "node:child_process";
@@ -31759,10 +31773,11 @@ function pendingBundlePath() {
 }
 var RESOLVE_TASK_MAX_CHARS = 4e3;
 function boundResolveTask(task) {
-  return task.length > RESOLVE_TASK_MAX_CHARS ? task.slice(0, RESOLVE_TASK_MAX_CHARS) : task;
+  if (task.length <= RESOLVE_TASK_MAX_CHARS) return task;
+  return task.slice(0, RESOLVE_TASK_MAX_CHARS).replace(/[\uD800-\uDBFF]$/, "");
 }
 function hookResolveTask(prompt) {
-  return boundResolveTask(prompt.trim());
+  return Buffer.from(boundResolveTask(prompt.trim()), "utf8").toString("utf8").trimEnd();
 }
 var PENDING_BUNDLE_DIR = "pending-bundles";
 var PENDING_BUNDLE_PRUNE_AGE_MS = 24 * 60 * 60 * 1e3;
@@ -31792,6 +31807,9 @@ function pendingBundleTurnIndexPath(cwd, host, sessionId, generation = INITIAL_C
 function pendingBundlePathFor(cwd, host, sessionId, task, generation = INITIAL_CONTEXT_GENERATION, nonce) {
   return process.env.MEMLIN_RESOLVE_OUT ?? canonicalPendingBundlePathFor(cwd, host, sessionId, task, generation, nonce);
 }
+function reservedForHook({ inline_until }) {
+  return typeof inline_until === "number" && Number.isSafeInteger(inline_until) && inline_until > Date.now();
+}
 async function sameCaptureBoundary(sessionId, expected) {
   try {
     const current = await currentCaptureBoundary(sessionId);
@@ -31801,6 +31819,9 @@ async function sameCaptureBoundary(sessionId, expected) {
   }
 }
 async function takePendingBundle(cwd, host, match) {
+  if (match?.task !== void 0 && !match.task.trim()) return null;
+  if (match?.task === void 0 && await hookCaptureLevel(cwd, match?.sessionId).catch(() => true))
+    return null;
   const identity = { cwd, host, session_id: match?.sessionId };
   const generation = readContextGeneration(identity);
   if (generation === null) return null;
@@ -31808,7 +31829,18 @@ async function takePendingBundle(cwd, host, match) {
   const explicitFile = process.env.MEMLIN_RESOLVE_OUT;
   const spoolDir = pendingBundleSpoolDir();
   let files;
-  if (explicitFile) {
+  if (match?.canonical && match.task && match.nonce) {
+    files = [
+      canonicalPendingBundlePathFor(
+        cwd,
+        host,
+        match.sessionId,
+        match.task,
+        generation,
+        match.nonce
+      )
+    ];
+  } else if (explicitFile) {
     files = [explicitFile];
   } else if (match?.task !== void 0) {
     files = [
@@ -31818,6 +31850,7 @@ async function takePendingBundle(cwd, host, match) {
     const indexFile = pendingBundleTurnIndexPath(cwd, host, match?.sessionId ?? null, generation);
     try {
       const parsed = JSON.parse(await fs17.readFile(indexFile, "utf8"));
+      if (reservedForHook(parsed)) return null;
       files = /^[a-f0-9]{64}\.json$/.test(parsed.file ?? "") ? [path24.join(spoolDir, parsed.file)] : [];
     } catch {
       files = [];
@@ -31859,6 +31892,7 @@ async function takePendingBundle(cwd, host, match) {
         continue;
       bundle = { ...bundle, task: match.task, session_id: match.sessionId };
     }
+    if (typeof bundle.task !== "string" || !bundle.task.trim()) continue;
     if ((bundle.session_id ?? null) !== (match?.sessionId ?? null)) {
       continue;
     }
@@ -31876,16 +31910,6 @@ async function takePendingBundle(cwd, host, match) {
     });
   } catch {
     return null;
-  }
-  if (!explicitFile) {
-    const indexFile = pendingBundleTurnIndexPath(cwd, host, match?.sessionId ?? null, generation);
-    try {
-      const pointer = JSON.parse(await fs17.readFile(indexFile, "utf8"));
-      if (pointer.file === path24.basename(selected.file)) {
-        await fs17.rm(indexFile, { force: true });
-      }
-    } catch {
-    }
   }
   if (match?.task === void 0) {
     await Promise.all(
@@ -31933,6 +31957,9 @@ async function runResolveWithBudget(opts) {
     },
     stillRunning: false
   });
+  if (!task) return { bundle: null, stillRunning: false };
+  const level = await hookCaptureLevel(opts.cwd, opts.sessionId).catch(() => false);
+  if (level === false) return incomplete();
   let boundary;
   if (opts.sessionId) {
     try {
@@ -31942,7 +31969,8 @@ async function runResolveWithBudget(opts) {
     }
   }
   const nonce = crypto7.randomUUID();
-  const outputFile = pendingBundlePathFor(
+  const clipped = task !== opts.task.trim();
+  const outputFile = (level || clipped ? canonicalPendingBundlePathFor : pendingBundlePathFor)(
     opts.cwd,
     opts.host,
     opts.sessionId ?? null,
@@ -31965,6 +31993,9 @@ async function runResolveWithBudget(opts) {
           // row when the deadline was missed.
           MEMLIN_RESOLVE_OUT: outputFile,
           MEMLIN_RESOLVE_NONCE: nonce,
+          MEMLIN_RESOLVE_INLINE_UNTIL: String(started + budget),
+          MEMLIN_RESOLVE_TASK_CLIPPED: clipped ? "1" : "0",
+          MEMLIN_RESOLVE_CAPTURE_LEVEL: level ?? "",
           // The identity the claim below matches on. Without it the child
           // stamps its own idea of the cwd (see handoffCwd).
           MEMLIN_RESOLVE_CWD: opts.cwd,
@@ -31975,13 +32006,13 @@ async function runResolveWithBudget(opts) {
           MEMLIN_RESOLVE_DEADLINE_MS: String(budget),
           // Forward the agent's session id so the resolve's usage_event is
           // attributable to this session (concurrent-work awareness).
-          ...opts.sessionId ? { MEMLIN_SESSION_ID: opts.sessionId } : {},
+          MEMLIN_SESSION_ID: opts.sessionId ?? "",
           ...opts.turnId ? { MEMLIN_TURN_ID: opts.turnId } : {}
         },
         // Detached + no shared stdio: when the caller stops waiting, the
         // child owns its own lifetime and finishes in the background.
         detached: true,
-        stdio: "ignore"
+        stdio: level ? ["ignore", "ignore", "ignore", "ipc"] : "ignore"
       });
     } catch {
       resolve({ bundle: null, stillRunning: false });
@@ -31989,14 +32020,29 @@ async function runResolveWithBudget(opts) {
     }
     let settled = false;
     let claimInFlight = null;
+    if (level) {
+      child.once("message", (message) => {
+        const b = message?.bundle;
+        if (settled || !b || message.nonce !== nonce || !b.inline_only || b.stale || b.audit_id || b.task !== task || b.host !== opts.host || b.cwd !== opts.cwd || b.session_id !== (opts.sessionId ?? null) || b.context_generation !== generation || b.capture_boundary !== boundary || typeof b.rendered !== "string" || !b.rendered.trim())
+          return;
+        claimInFlight = (async () => {
+          if (await hookCaptureLevel(opts.cwd, opts.sessionId) !== level || opts.sessionId && !await sameCaptureBoundary(opts.sessionId, boundary) || !contextGenerationMatches(b, generation) || Date.now() - started >= budget)
+            return null;
+          return b;
+        })().catch(() => null);
+        void settleFromBundle();
+      });
+    }
     const claimBundle = () => {
       if (claimInFlight) return claimInFlight;
+      if (level) return Promise.resolve(null);
       claimInFlight = takePendingBundle(opts.cwd, opts.host, {
         sessionId: opts.sessionId ?? null,
         contextGeneration: generation,
         captureBoundary: boundary,
         task,
-        nonce
+        nonce,
+        canonical: clipped
       }).finally(() => {
         claimInFlight = null;
       });
@@ -32008,6 +32054,7 @@ async function runResolveWithBudget(opts) {
       settled = true;
       clearTimeout(timer);
       clearInterval(bundlePoll);
+      if (child.connected) child.disconnect();
       child.unref();
       resolve({ bundle, stillRunning: false });
       return true;
@@ -32016,6 +32063,12 @@ async function runResolveWithBudget(opts) {
     const timer = setTimeout(() => {
       if (settled) return;
       clearInterval(bundlePoll);
+      if (level) {
+        settled = true;
+        if (child.connected) child.disconnect();
+        child.unref();
+        return resolve(incomplete());
+      }
       void claimBundle().then(async (bundle) => {
         if (settled) return;
         settled = true;
@@ -32035,6 +32088,7 @@ async function runResolveWithBudget(opts) {
         settled = true;
         clearTimeout(timer);
         clearInterval(bundlePoll);
+        if (level) return resolve(incomplete());
         if (opts.sessionId && !await sameCaptureBoundary(opts.sessionId, boundary))
           return resolve(incomplete());
         resolve({ bundle: null, stillRunning: false, exitCode: code });
@@ -32079,6 +32133,7 @@ ${bundle.rendered}
       "</memlin-stale-context>"
     ].join("\n");
   }
+  if (bundle.reference_only) return compactInlineEnvelope(bundle.rendered);
   return [
     "<memlin-resolved-context>",
     "# Auto-resolved by Memlin \u2014 selected project context. Apply applicable skills; honor",
@@ -32089,6 +32144,11 @@ ${bundle.rendered}
     bundle.rendered,
     "</memlin-resolved-context>"
   ].join("\n");
+}
+function compactInlineEnvelope(rendered) {
+  return `<memlin-resolved-context>
+${rendered}
+</memlin-resolved-context>`;
 }
 function boundClaudeHookContext(context) {
   if (Buffer.byteLength(context, "utf8") <= 1e4) return { context, capped: false };

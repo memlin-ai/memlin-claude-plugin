@@ -20654,6 +20654,13 @@ var init_job_dispatch = __esm({
   }
 });
 
+// packages/shared/dist/inbox-triage-request.js
+var init_inbox_triage_request = __esm({
+  "packages/shared/dist/inbox-triage-request.js"() {
+    "use strict";
+  }
+});
+
 // packages/shared/dist/proposal-lifecycle.js
 var init_proposal_lifecycle = __esm({
   "packages/shared/dist/proposal-lifecycle.js"() {
@@ -26132,6 +26139,7 @@ var init_dist = __esm({
     init_model_price_promotion();
     init_update_feed();
     init_job_dispatch();
+    init_inbox_triage_request();
     init_proposal_lifecycle();
     init_model_lifecycle_parser();
     init_model_current_parser();
@@ -27028,6 +27036,73 @@ import path3 from "node:path";
 import os2 from "node:os";
 import crypto from "node:crypto";
 var STATE_FILE = path3.join(os2.homedir(), ".config", "memlin", "state.json");
+function missing(error40) {
+  return error40?.code === "ENOENT";
+}
+async function lockScopedDirectory(root, signal) {
+  if (!signal) return acquireScopedDirectory(root);
+  const candidate = await fs2.mkdtemp(path3.join(root, "pending-"));
+  const marker = process.pid + "." + crypto.randomUUID();
+  try {
+    await fs2.writeFile(path3.join(candidate, marker), "", { flag: "wx", mode: 384 });
+    return await acquireScopedDirectory(root, { signal, candidate, marker });
+  } catch (error40) {
+    await fs2.unlink(path3.join(candidate, marker)).catch(() => {
+    });
+    await fs2.rmdir(candidate).catch(() => {
+    });
+    throw error40;
+  }
+}
+async function acquireScopedDirectory(root, capture) {
+  const dir = path3.join(root, "write.lock");
+  const owner = path3.join(dir, capture?.marker ?? process.pid + "." + crypto.randomUUID());
+  const deadline = Date.now() + 5e3;
+  for (; ; ) {
+    capture?.signal.throwIfAborted();
+    try {
+      if (capture) await fs2.rename(capture.candidate, dir);
+      else await fs2.mkdir(dir, { mode: 448 });
+      break;
+    } catch (error40) {
+      const code = error40.code;
+      if (code !== "EEXIST" && !(capture && (code === "ENOTEMPTY" || code === "EPERM"))) throw error40;
+      if (Date.now() >= deadline) throw new Error("Document sync is busy. Retry shortly.");
+      try {
+        if (!(await fs2.lstat(dir)).isDirectory()) throw new Error("Unsafe document lock");
+        const files = await fs2.readdir(dir);
+        if (capture && !files.length) await fs2.rmdir(dir);
+        const file2 = files[0];
+        if (files.length === 1 && file2 && /^\d+\.[a-f0-9-]{36}$/.test(file2)) {
+          try {
+            process.kill(Number(file2.split(".")[0]), 0);
+          } catch (e) {
+            if (e.code === "ESRCH") {
+              await fs2.unlink(path3.join(dir, file2));
+              await fs2.rmdir(dir);
+            }
+          }
+        }
+      } catch (e) {
+        if (!missing(e) && !(capture && e.code === "ENOTEMPTY")) throw e;
+      }
+      await new Promise((r) => setTimeout(r, 25));
+    }
+  }
+  try {
+    if (!capture) await fs2.writeFile(owner, "", { flag: "wx", mode: 384 });
+  } catch (error40) {
+    await fs2.rmdir(dir).catch(() => {
+    });
+    throw error40;
+  }
+  return async () => {
+    await fs2.unlink(owner);
+    await fs2.rmdir(dir).catch((error40) => {
+      if (!capture || !missing(error40) && error40.code !== "ENOTEMPTY") throw error40;
+    });
+  };
+}
 async function readState(strict = false) {
   try {
     const raw = await fs2.readFile(STATE_FILE, "utf8");
@@ -27446,12 +27521,13 @@ function rememberFloor(state, sessionId, floor) {
 }
 async function unchangedTranscript(handle, transcriptPath, before) {
   const [after, linked] = await Promise.all([handle.stat(), fs5.lstat(transcriptPath)]);
-  return [after, linked].every(
-    (s) => s.isFile() && s.dev === before.dev && s.ino === before.ino && s.size === before.size && s.mtimeMs === before.mtimeMs && s.ctimeMs === before.ctimeMs
-  );
+  return [after, linked].every((stat) => sameTranscript(before, stat));
+}
+function sameTranscript(before, stat) {
+  return stat.isFile() && stat.dev === before.dev && stat.ino === before.ino && stat.size === before.size && stat.mtimeMs === before.mtimeMs && stat.ctimeMs === before.ctimeMs;
 }
 var HASH_CHUNK_BYTES = 1024 * 1024;
-async function fingerprintPrefix(handle, bytes) {
+async function fingerprintPrefix(handle, bytes, throughLineFeed) {
   const hash3 = createHash3("sha256");
   const decoder = new StringDecoder("utf8");
   const buffer = Buffer.alloc(Math.min(bytes, HASH_CHUNK_BYTES));
@@ -27471,6 +27547,8 @@ async function fingerprintPrefix(handle, bytes) {
     offset2 += bytesRead;
   }
   chars += decoder.end().length;
+  if (throughLineFeed !== void 0 && hash3.copy().update("\n").digest("hex") !== throughLineFeed)
+    throw new CaptureVerificationError();
   return { chars, sha256: hash3.digest("hex") };
 }
 function verifiedFloorShape(floor) {
@@ -27730,6 +27808,59 @@ var CheckpointInputJournal = class extends CheckpointJournal {
   constructor(identity, root = path8.join(os7.homedir(), ".config", "memlin", "checkpoint-inputs")) {
     super(identity, root);
   }
+  captureGuards() {
+    return this.directory + ".capture";
+  }
+  /** Serialize overlapping native lifecycle events only within this exact
+   * service, actor, account, project, session and privacy boundary. */
+  async lockCapture(signal) {
+    await this.safeDirectory(true);
+    const guards = this.captureGuards();
+    await fs6.mkdir(guards, { recursive: true, mode: 448 });
+    if (!(await fs6.lstat(guards)).isDirectory()) throw new CheckpointRecoveryConflict();
+    return lockScopedDirectory(guards, signal);
+  }
+  /** A fresh start cannot enter the ordinary replay queue. Retain just the
+   * last attempted prefix, never its text. The caller holds lockCapture and
+   * verifies any previous prefix against disk before advancing past it. */
+  async restartAttempt() {
+    const handle = await fs6.open(
+      path8.join(this.captureGuards(), "restart"),
+      constants3.O_RDONLY | constants3.O_NOFOLLOW | constants3.O_NONBLOCK
+    ).catch((error40) => {
+      if (error40.code !== "ENOENT") throw error40;
+      return null;
+    });
+    if (!handle) return null;
+    try {
+      const stat = await handle.stat();
+      if (!stat.isFile() || stat.size > 1024) throw new CheckpointRecoveryConflict();
+      const value = JSON.parse(await handle.readFile("utf8"));
+      if (!validSource(value) || value.boundary !== this.identity.captureBoundary)
+        throw new CheckpointRecoveryConflict();
+      return value;
+    } finally {
+      await handle.close();
+    }
+  }
+  async reserveRestart(source) {
+    if (!validSource(source) || source.boundary !== this.identity.captureBoundary)
+      throw new CheckpointRecoveryConflict();
+    const prior = await this.restartAttempt();
+    if (prior && (source.bytes <= prior.bytes || prior.transcript !== source.transcript))
+      throw new CheckpointRecoveryConflict();
+    const target = path8.join(this.captureGuards(), "restart");
+    const temporary = target + "." + randomUUID3();
+    const handle = await fs6.open(temporary, "wx", 384);
+    try {
+      const { transcript, boundary, sha256, bytes, event } = source;
+      await handle.writeFile(JSON.stringify({ transcript, boundary, sha256, bytes, event }));
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+    await atomicRename(temporary, target);
+  }
   // The foreground hook has no server route yet. This digest-only index
   // tells it to bypass cached/daemon output, never which account to use.
   // Each route gets its own immutable entry. Only the scoped journal itself
@@ -27762,6 +27893,16 @@ var CheckpointInputJournal = class extends CheckpointJournal {
         return true;
     }
     return false;
+  }
+  /** Only an interrupted *first* create is eligible to move to a new
+   * namespace. A read anchor, another indexed route, a deferred decision,
+   * even an unfinished file means we cannot establish that narrow case. */
+  async isIsolatedFirstInput(id) {
+    const index = this.indexDirectory();
+    if (!await this.safeDirectory(false) || !(await fs6.lstat(index)).isDirectory()) return false;
+    const scopes = await fs6.readdir(index);
+    const files = await fs6.readdir(this.directory);
+    return scopes.length === 1 && scopes[0] === path8.basename(this.directory) && files.length === 1 && files[0] === id + ".input";
   }
   async records(suffix) {
     if (!await this.safeDirectory(false)) return [];
@@ -28438,7 +28579,7 @@ function agentDevice() {
 var cachedAgentVersion = null;
 function agentVersion() {
   if (cachedAgentVersion) return cachedAgentVersion;
-  cachedAgentVersion = "0.2.123";
+  cachedAgentVersion = "0.2.124";
   return cachedAgentVersion;
 }
 function agentCapabilities() {
@@ -30044,6 +30185,10 @@ async function getApi(opts = {}) {
     readOnlySession
   };
 }
+async function hookCaptureLevel(cwd, sessionId) {
+  const [config2, overlay] = await Promise.all([readConfig(), findWorkspaceBinding(cwd)]);
+  return captureLevel(sessionId ?? null, Date.now(), overlay?.binding.account_id ?? config2?.account_id);
+}
 async function hookAuthRefusal(opts) {
   try {
     const config2 = await readConfig();
@@ -30093,10 +30238,11 @@ function pendingBundlePath() {
 }
 var RESOLVE_TASK_MAX_CHARS = 4e3;
 function boundResolveTask(task) {
-  return task.length > RESOLVE_TASK_MAX_CHARS ? task.slice(0, RESOLVE_TASK_MAX_CHARS) : task;
+  if (task.length <= RESOLVE_TASK_MAX_CHARS) return task;
+  return task.slice(0, RESOLVE_TASK_MAX_CHARS).replace(/[\uD800-\uDBFF]$/, "");
 }
 function hookResolveTask(prompt) {
-  return boundResolveTask(prompt.trim());
+  return Buffer.from(boundResolveTask(prompt.trim()), "utf8").toString("utf8").trimEnd();
 }
 var PENDING_BUNDLE_DIR = "pending-bundles";
 var PENDING_BUNDLE_PRUNE_AGE_MS = 24 * 60 * 60 * 1e3;
@@ -30145,6 +30291,9 @@ function pendingBundleTurnIndexPath(cwd, host, sessionId, generation = INITIAL_C
 function pendingBundlePathFor(cwd, host, sessionId, task, generation = INITIAL_CONTEXT_GENERATION, nonce) {
   return process.env.MEMLIN_RESOLVE_OUT ?? canonicalPendingBundlePathFor(cwd, host, sessionId, task, generation, nonce);
 }
+function reservedForHook({ inline_until }) {
+  return typeof inline_until === "number" && Number.isSafeInteger(inline_until) && inline_until > Date.now();
+}
 async function sameCaptureBoundary(sessionId, expected) {
   try {
     const current2 = await currentCaptureBoundary(sessionId);
@@ -30154,6 +30303,9 @@ async function sameCaptureBoundary(sessionId, expected) {
   }
 }
 async function takePendingBundle(cwd, host, match) {
+  if (match?.task !== void 0 && !match.task.trim()) return null;
+  if (match?.task === void 0 && await hookCaptureLevel(cwd, match?.sessionId).catch(() => true))
+    return null;
   const identity = { cwd, host, session_id: match?.sessionId };
   const generation = readContextGeneration(identity);
   if (generation === null) return null;
@@ -30161,7 +30313,18 @@ async function takePendingBundle(cwd, host, match) {
   const explicitFile = process.env.MEMLIN_RESOLVE_OUT;
   const spoolDir = pendingBundleSpoolDir();
   let files;
-  if (explicitFile) {
+  if (match?.canonical && match.task && match.nonce) {
+    files = [
+      canonicalPendingBundlePathFor(
+        cwd,
+        host,
+        match.sessionId,
+        match.task,
+        generation,
+        match.nonce
+      )
+    ];
+  } else if (explicitFile) {
     files = [explicitFile];
   } else if (match?.task !== void 0) {
     files = [
@@ -30171,6 +30334,7 @@ async function takePendingBundle(cwd, host, match) {
     const indexFile = pendingBundleTurnIndexPath(cwd, host, match?.sessionId ?? null, generation);
     try {
       const parsed = JSON.parse(await fs11.readFile(indexFile, "utf8"));
+      if (reservedForHook(parsed)) return null;
       files = /^[a-f0-9]{64}\.json$/.test(parsed.file ?? "") ? [path15.join(spoolDir, parsed.file)] : [];
     } catch {
       files = [];
@@ -30212,6 +30376,7 @@ async function takePendingBundle(cwd, host, match) {
         continue;
       bundle = { ...bundle, task: match.task, session_id: match.sessionId };
     }
+    if (typeof bundle.task !== "string" || !bundle.task.trim()) continue;
     if ((bundle.session_id ?? null) !== (match?.sessionId ?? null)) {
       continue;
     }
@@ -30229,16 +30394,6 @@ async function takePendingBundle(cwd, host, match) {
     });
   } catch {
     return null;
-  }
-  if (!explicitFile) {
-    const indexFile = pendingBundleTurnIndexPath(cwd, host, match?.sessionId ?? null, generation);
-    try {
-      const pointer = JSON.parse(await fs11.readFile(indexFile, "utf8"));
-      if (pointer.file === path15.basename(selected.file)) {
-        await fs11.rm(indexFile, { force: true });
-      }
-    } catch {
-    }
   }
   if (match?.task === void 0) {
     await Promise.all(
@@ -30286,6 +30441,9 @@ async function runResolveWithBudget(opts) {
     },
     stillRunning: false
   });
+  if (!task) return { bundle: null, stillRunning: false };
+  const level = await hookCaptureLevel(opts.cwd, opts.sessionId).catch(() => false);
+  if (level === false) return incomplete();
   let boundary;
   if (opts.sessionId) {
     try {
@@ -30295,7 +30453,8 @@ async function runResolveWithBudget(opts) {
     }
   }
   const nonce = crypto5.randomUUID();
-  const outputFile = pendingBundlePathFor(
+  const clipped = task !== opts.task.trim();
+  const outputFile = (level || clipped ? canonicalPendingBundlePathFor : pendingBundlePathFor)(
     opts.cwd,
     opts.host,
     opts.sessionId ?? null,
@@ -30318,6 +30477,9 @@ async function runResolveWithBudget(opts) {
           // row when the deadline was missed.
           MEMLIN_RESOLVE_OUT: outputFile,
           MEMLIN_RESOLVE_NONCE: nonce,
+          MEMLIN_RESOLVE_INLINE_UNTIL: String(started + budget),
+          MEMLIN_RESOLVE_TASK_CLIPPED: clipped ? "1" : "0",
+          MEMLIN_RESOLVE_CAPTURE_LEVEL: level ?? "",
           // The identity the claim below matches on. Without it the child
           // stamps its own idea of the cwd (see handoffCwd).
           MEMLIN_RESOLVE_CWD: opts.cwd,
@@ -30328,13 +30490,13 @@ async function runResolveWithBudget(opts) {
           MEMLIN_RESOLVE_DEADLINE_MS: String(budget),
           // Forward the agent's session id so the resolve's usage_event is
           // attributable to this session (concurrent-work awareness).
-          ...opts.sessionId ? { MEMLIN_SESSION_ID: opts.sessionId } : {},
+          MEMLIN_SESSION_ID: opts.sessionId ?? "",
           ...opts.turnId ? { MEMLIN_TURN_ID: opts.turnId } : {}
         },
         // Detached + no shared stdio: when the caller stops waiting, the
         // child owns its own lifetime and finishes in the background.
         detached: true,
-        stdio: "ignore"
+        stdio: level ? ["ignore", "ignore", "ignore", "ipc"] : "ignore"
       });
     } catch {
       resolve({ bundle: null, stillRunning: false });
@@ -30342,14 +30504,29 @@ async function runResolveWithBudget(opts) {
     }
     let settled = false;
     let claimInFlight = null;
+    if (level) {
+      child.once("message", (message) => {
+        const b = message?.bundle;
+        if (settled || !b || message.nonce !== nonce || !b.inline_only || b.stale || b.audit_id || b.task !== task || b.host !== opts.host || b.cwd !== opts.cwd || b.session_id !== (opts.sessionId ?? null) || b.context_generation !== generation || b.capture_boundary !== boundary || typeof b.rendered !== "string" || !b.rendered.trim())
+          return;
+        claimInFlight = (async () => {
+          if (await hookCaptureLevel(opts.cwd, opts.sessionId) !== level || opts.sessionId && !await sameCaptureBoundary(opts.sessionId, boundary) || !contextGenerationMatches(b, generation) || Date.now() - started >= budget)
+            return null;
+          return b;
+        })().catch(() => null);
+        void settleFromBundle();
+      });
+    }
     const claimBundle = () => {
       if (claimInFlight) return claimInFlight;
+      if (level) return Promise.resolve(null);
       claimInFlight = takePendingBundle(opts.cwd, opts.host, {
         sessionId: opts.sessionId ?? null,
         contextGeneration: generation,
         captureBoundary: boundary,
         task,
-        nonce
+        nonce,
+        canonical: clipped
       }).finally(() => {
         claimInFlight = null;
       });
@@ -30361,6 +30538,7 @@ async function runResolveWithBudget(opts) {
       settled = true;
       clearTimeout(timer);
       clearInterval(bundlePoll);
+      if (child.connected) child.disconnect();
       child.unref();
       resolve({ bundle, stillRunning: false });
       return true;
@@ -30369,6 +30547,12 @@ async function runResolveWithBudget(opts) {
     const timer = setTimeout(() => {
       if (settled) return;
       clearInterval(bundlePoll);
+      if (level) {
+        settled = true;
+        if (child.connected) child.disconnect();
+        child.unref();
+        return resolve(incomplete());
+      }
       void claimBundle().then(async (bundle) => {
         if (settled) return;
         settled = true;
@@ -30388,6 +30572,7 @@ async function runResolveWithBudget(opts) {
         settled = true;
         clearTimeout(timer);
         clearInterval(bundlePoll);
+        if (level) return resolve(incomplete());
         if (opts.sessionId && !await sameCaptureBoundary(opts.sessionId, boundary))
           return resolve(incomplete());
         resolve({ bundle: null, stillRunning: false, exitCode: code });
@@ -30445,6 +30630,7 @@ ${bundle.rendered}
       "</memlin-stale-context>"
     ].join("\n");
   }
+  if (bundle.reference_only) return compactInlineEnvelope(bundle.rendered);
   return [
     "<memlin-resolved-context>",
     "# Auto-resolved by Memlin \u2014 selected project context. Apply applicable skills; honor",
@@ -30455,6 +30641,11 @@ ${bundle.rendered}
     bundle.rendered,
     "</memlin-resolved-context>"
   ].join("\n");
+}
+function compactInlineEnvelope(rendered) {
+  return `<memlin-resolved-context>
+${rendered}
+</memlin-resolved-context>`;
 }
 function boundClaudeHookContext(context) {
   if (Buffer.byteLength(context, "utf8") <= 1e4) return { context, capped: false };
@@ -30489,7 +30680,7 @@ function isContinuation(prompt, cwd, host, last, sessionId) {
   if (last.delivered === false) return false;
   if (last.cwd !== cwd) return false;
   if (Date.now() - last.resolved_at > CONTINUITY_WINDOW_MS) return false;
-  if (!last.had_content) return false;
+  if (!last.had_content || !last.task?.trim()) return false;
   if (isStatusRequest(prompt)) return false;
   const trimmed = prompt.trim();
   for (const re of CONTINUATION_PATTERNS) {
@@ -36562,6 +36753,7 @@ async function localCheckpointKey(cwd, sessionId) {
   const config2 = await readConfig();
   const overlay = await findWorkspaceBinding(cwd);
   if (!config2 || !overlay?.binding.project_id) return null;
+  if (await captureLevel(sessionId, Date.now(), overlay.binding.account_id)) return null;
   await getIdentityBoundAccessToken(config2);
   applyWorkspaceOverlay(config2, overlay);
   return (await checkpointDeliveryState({
@@ -36581,7 +36773,7 @@ var PLUGIN_RUNTIME_TIMEOUT_MS = 150;
 var VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:[-+][0-9A-Za-z.-]+)?$/;
 var HOSTS3 = /* @__PURE__ */ new Set(["cursor", "antigravity", "codex", "claude-code", "windsurf", "vscode"]);
 function ownVersion() {
-  const version3 = "0.2.123";
+  const version3 = "0.2.124";
   return typeof version3 === "string" && VERSION.test(version3) ? version3 : null;
 }
 async function reportPluginRuntime(report) {

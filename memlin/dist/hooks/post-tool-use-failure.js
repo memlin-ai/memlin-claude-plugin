@@ -20585,6 +20585,13 @@ var init_job_dispatch = __esm({
   }
 });
 
+// packages/shared/dist/inbox-triage-request.js
+var init_inbox_triage_request = __esm({
+  "packages/shared/dist/inbox-triage-request.js"() {
+    "use strict";
+  }
+});
+
 // packages/shared/dist/proposal-lifecycle.js
 var init_proposal_lifecycle = __esm({
   "packages/shared/dist/proposal-lifecycle.js"() {
@@ -25742,6 +25749,7 @@ var init_dist = __esm({
     init_model_price_promotion();
     init_update_feed();
     init_job_dispatch();
+    init_inbox_triage_request();
     init_proposal_lifecycle();
     init_model_lifecycle_parser();
     init_model_current_parser();

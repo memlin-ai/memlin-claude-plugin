@@ -20722,6 +20722,13 @@ var init_job_dispatch = __esm({
   }
 });
 
+// packages/shared/dist/inbox-triage-request.js
+var init_inbox_triage_request = __esm({
+  "packages/shared/dist/inbox-triage-request.js"() {
+    "use strict";
+  }
+});
+
 // packages/shared/dist/proposal-lifecycle.js
 var init_proposal_lifecycle = __esm({
   "packages/shared/dist/proposal-lifecycle.js"() {
@@ -25905,6 +25912,7 @@ var init_dist = __esm({
     init_model_price_promotion();
     init_update_feed();
     init_job_dispatch();
+    init_inbox_triage_request();
     init_proposal_lifecycle();
     init_model_lifecycle_parser();
     init_model_current_parser();
@@ -27358,12 +27366,13 @@ function rememberFloor(state, sessionId, floor) {
 }
 async function unchangedTranscript(handle, transcriptPath, before) {
   const [after, linked] = await Promise.all([handle.stat(), fs6.lstat(transcriptPath)]);
-  return [after, linked].every(
-    (s) => s.isFile() && s.dev === before.dev && s.ino === before.ino && s.size === before.size && s.mtimeMs === before.mtimeMs && s.ctimeMs === before.ctimeMs
-  );
+  return [after, linked].every((stat) => sameTranscript(before, stat));
+}
+function sameTranscript(before, stat) {
+  return stat.isFile() && stat.dev === before.dev && stat.ino === before.ino && stat.size === before.size && stat.mtimeMs === before.mtimeMs && stat.ctimeMs === before.ctimeMs;
 }
 var HASH_CHUNK_BYTES = 1024 * 1024;
-async function fingerprintPrefix(handle, bytes) {
+async function fingerprintPrefix(handle, bytes, throughLineFeed) {
   const hash2 = createHash3("sha256");
   const decoder = new StringDecoder("utf8");
   const buffer = Buffer.alloc(Math.min(bytes, HASH_CHUNK_BYTES));
@@ -27383,6 +27392,8 @@ async function fingerprintPrefix(handle, bytes) {
     offset += bytesRead;
   }
   chars += decoder.end().length;
+  if (throughLineFeed !== void 0 && hash2.copy().update("\n").digest("hex") !== throughLineFeed)
+    throw new CaptureVerificationError();
   return { chars, sha256: hash2.digest("hex") };
 }
 function isCursorTranscriptPath(file2) {
@@ -27418,7 +27429,7 @@ function agentDevice() {
 var cachedAgentVersion = null;
 function agentVersion() {
   if (cachedAgentVersion) return cachedAgentVersion;
-  cachedAgentVersion = "0.2.123";
+  cachedAgentVersion = "0.2.124";
   return cachedAgentVersion;
 }
 function agentCapabilities() {
