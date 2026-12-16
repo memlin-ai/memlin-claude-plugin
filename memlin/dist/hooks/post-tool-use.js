@@ -29260,7 +29260,7 @@ function agentDevice() {
 var cachedAgentVersion = null;
 function agentVersion() {
   if (cachedAgentVersion) return cachedAgentVersion;
-  cachedAgentVersion = "0.2.135";
+  cachedAgentVersion = "0.2.136";
   return cachedAgentVersion;
 }
 function agentCapabilities() {
@@ -32856,7 +32856,7 @@ async function currentCommitTurn(scope, turn, command, accountId, projectId) {
         projectId,
         captureBoundary: proof.boundary
       });
-      if (!access || !last?.access || !resolveAccessCurrent(last.access) || access.key !== last.access.key || last.delivered !== true || last.cwd !== scope.cwd || last.host !== scope.host || last.session_id !== scope.sessionId || last.context_generation !== proof.generation || !last.turn_started_at || !Number.isSafeInteger(last.turn_started_at) || last.turn_started_at < at || !Number.isSafeInteger(last.resolved_at) || last.resolved_at < last.turn_started_at || last.resolved_at > Date.now() || hash3(key2, last.task) !== task)
+      if (!access || !last?.access || !resolveAccessCurrent(last.access) || access.key !== last.access.key || last.delivered !== true || last.emission?.event !== "prompt" || last.cwd !== scope.cwd || last.host !== scope.host || last.session_id !== scope.sessionId || last.context_generation !== proof.generation || !last.turn_started_at || !Number.isSafeInteger(last.turn_started_at) || last.turn_started_at < at || !Number.isSafeInteger(last.resolved_at) || last.resolved_at < last.turn_started_at || last.resolved_at > Date.now() || hash3(key2, last.task) !== task)
         return false;
     }
     await unchanged?.();
@@ -32913,6 +32913,7 @@ var NOTICE_TTL = 24 * 60 * 6e4;
 
 // packages/plugin-core/dist/session-decisions.js
 init_dist();
+import { randomUUID as randomUUID11 } from "node:crypto";
 init_workspace_binding();
 var MAX_SESSION_QUEUES = 16;
 var uuid8 = (value) => typeof value === "string" && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(value);

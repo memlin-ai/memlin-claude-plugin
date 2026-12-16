@@ -30647,7 +30647,7 @@ function agentDevice() {
 var cachedAgentVersion = null;
 function agentVersion() {
   if (cachedAgentVersion) return cachedAgentVersion;
-  cachedAgentVersion = "0.2.135";
+  cachedAgentVersion = "0.2.136";
   return cachedAgentVersion;
 }
 function agentCapabilities() {
@@ -32207,6 +32207,35 @@ init_workspace_binding();
 
 // packages/plugin-core/dist/hook-exit.js
 var HOOK_WATCHDOG_MS = 2e3;
+var outputAttempted = false;
+async function writeHookOutput(serialized) {
+  if (outputAttempted || !serialized) return false;
+  outputAttempted = true;
+  return new Promise((resolve) => {
+    let settled = false;
+    const stdout = process.stdout;
+    const fail = () => finish(false);
+    const finish = (written) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      stdout.off("close", fail);
+      if (written) stdout.off("error", fail);
+      resolve(written);
+    };
+    const timer = setTimeout(() => {
+      fail();
+      exitHook(0, 500);
+    }, 250);
+    stdout.once("error", fail);
+    stdout.once("close", fail);
+    try {
+      stdout.write(serialized, (error40) => finish(!error40));
+    } catch {
+      fail();
+    }
+  });
+}
 async function withHookDeadline(work, timeoutMs, parentSignal) {
   const controller = new AbortController();
   const signal = parentSignal ? AbortSignal.any([parentSignal, controller.signal]) : controller.signal;
@@ -32485,7 +32514,7 @@ function startLightWorker(cwd, payload) {
 init_dist();
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { createHash as createHash9, randomUUID as randomUUID12 } from "node:crypto";
+import { createHash as createHash9, randomUUID as randomUUID13 } from "node:crypto";
 import { promises as fs20, constants as fsConstants3 } from "node:fs";
 
 // packages/plugin-core/dist/checkpoint-journal.js
@@ -40294,9 +40323,11 @@ function accumulateScribeNotice(existing, input) {
 
 // packages/plugin-core/dist/session-decisions.js
 init_dist();
+import { randomUUID as randomUUID12 } from "node:crypto";
 init_workspace_binding();
 var MAX_SESSION_QUEUES = 16;
 var READ_TIMEOUT_MS = 1500;
+var WRITE_LEASE_MS = 5e3;
 var uuid8 = (value) => typeof value === "string" && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(value);
 function strings(v) {
   return Array.isArray(v) ? v.filter((s) => typeof s === "string" && s.trim().length > 0).slice(0, 5) : [];
@@ -40382,11 +40413,23 @@ async function storeScribeDecisions(input) {
   }
 }
 function candidate(queue2, urgent) {
-  if (!queue2 || !Array.isArray(queue2.pending) || !Array.isArray(queue2.offered_ids) || queue2.offered_ids.length >= DECISION_CAPS.perSession || urgent && !(queue2.urgent_offered < DECISION_CAPS.urgentPerSession))
+  if (!queue2 || queue2.writing && Date.now() >= queue2.writing.at && Date.now() - queue2.writing.at < WRITE_LEASE_MS || !Array.isArray(queue2.pending) || !Array.isArray(queue2.offered_ids) || queue2.offered_ids.length >= DECISION_CAPS.perSession || urgent && !(queue2.urgent_offered < DECISION_CAPS.urgentPerSession))
     return;
   return queue2.pending.find(
     (d) => uuid8(d.id) && uuid8(d.runId) && isDecisionKind(d.kind) && !queue2.offered_ids.includes(d.id) && (!urgent || d.urgent === true && DECISION_KINDS[d.kind].urgent)
   );
+}
+var reserve = /* @__PURE__ */ Symbol("reserve-decision-output");
+async function writeDecisionFrame(offer2, write) {
+  const finish = await offer2?.[reserve]?.().catch(() => void 0);
+  let written = false;
+  try {
+    written = await write(finish && offer2 ? offer2 : null);
+    return written;
+  } finally {
+    await finish?.(written === true).catch(() => {
+    });
+  }
 }
 var NONE = { decisions: [], block: "", systemMessage: "" };
 async function offer(opts, urgent) {
@@ -40416,7 +40459,8 @@ async function offer(opts, urgent) {
     };
     const access = readResolveAccess({ ...route, host, cwd, sessionId, captureBoundary: boundary });
     const signal = AbortSignal.timeout(READ_TIMEOUT_MS);
-    const current2 = async () => await currentScope(host, sessionId, cwd, route) === scope && contextGenerationMatches(key2, generation) && resolveAccessCurrent(access) && !signal.aborted;
+    const inScope = async () => await currentScope(host, sessionId, cwd, route) === scope && contextGenerationMatches(key2, generation) && resolveAccessCurrent(access);
+    const current2 = async () => await inScope() && !signal.aborted;
     const api = new MemlinApiClient({
       baseUrl: route.serviceUrl,
       accountId: route.accountId,
@@ -40444,47 +40488,60 @@ async function offer(opts, urgent) {
     const block = inboxOnly ? "" : renderDecisionBlock(decision, { host, nowMs, maxBytes: opts.maxBytes });
     if (!inboxOnly && !block) return NONE;
     const systemMessage = inboxOnly ? "" : decisionNoticeLine(decision, 700, nowMs);
-    let offeredAt = -1;
-    await updateState(
-      async (state) => {
+    const sameRef = (next) => next?.id === ref2.id && next.runId === ref2.runId && next.kind === ref2.kind && next.urgent === ref2.urgent;
+    const checkedAt = Date.now();
+    const valid = async () => await inScope() && Date.now() >= checkedAt && Date.now() - checkedAt < 15e3 && Date.parse(d.deadlineAt) > Date.now();
+    if (inboxOnly) {
+      await updateState(async (state) => {
         const queue2 = state.scoped_session_decisions?.[scope];
         const next = candidate(queue2, urgent);
-        if (!next || !queue2 || next.id !== ref2.id || next.runId !== ref2.runId || next.kind !== ref2.kind || next.urgent !== ref2.urgent || !await current2() || !(Date.parse(d.deadlineAt) > Date.now()))
-          return;
-        const index = queue2.pending.indexOf(next);
-        queue2.pending.splice(index, 1);
-        if (inboxOnly) return;
-        queue2.offered_ids.push(ref2.id);
-        if (urgent) queue2.urgent_offered++;
-        queue2.at = nowMs;
-        offeredAt = index;
-      },
-      { requireLock: true }
-    );
-    if (offeredAt < 0) return NONE;
-    if (await current2() && Date.parse(d.deadlineAt) > Date.now())
-      return { decisions: [decision], block, systemMessage };
-    await updateState(
-      (state) => {
-        const queue2 = state.scoped_session_decisions?.[scope];
-        if (!queue2 || queue2.pending.some((item) => item.id === ref2.id)) return;
-        const index = queue2.offered_ids.indexOf(ref2.id);
-        if (index === -1) return;
-        queue2.offered_ids.splice(index, 1);
-        if (urgent) queue2.urgent_offered--;
-        queue2.pending.splice(offeredAt, 0, ref2);
-      },
-      { requireLock: true }
-    );
+        if (queue2 && next && sameRef(next) && await current2())
+          queue2.pending.splice(queue2.pending.indexOf(next), 1);
+      }, { requireLock: true });
+      return NONE;
+    }
+    return {
+      decisions: [decision],
+      block,
+      systemMessage,
+      async [reserve]() {
+        const token = randomUUID12();
+        const state = await updateState(async (state2) => {
+          const queue2 = state2.scoped_session_decisions?.[scope];
+          if (queue2 && sameRef(candidate(queue2, urgent)) && await valid())
+            queue2.writing = { token, at: Date.now() };
+        }, { requireLock: true });
+        const lease = state.scoped_session_decisions?.[scope]?.writing;
+        if (lease?.token !== token) return;
+        const finish = async (written) => {
+          await updateState((state2) => {
+            const queue2 = state2.scoped_session_decisions?.[scope];
+            if (queue2?.writing?.token !== token) return;
+            delete queue2.writing;
+            if (!written) return;
+            const next = candidate(queue2, urgent);
+            if (!next || !sameRef(next)) return;
+            queue2.pending.splice(queue2.pending.indexOf(next), 1);
+            queue2.offered_ids.push(ref2.id);
+            if (urgent) queue2.urgent_offered++;
+            queue2.at = nowMs;
+          }, { requireLock: true });
+        };
+        if (await valid() && Date.now() - lease.at < WRITE_LEASE_MS) return finish;
+        await finish(false);
+      }
+    };
   } catch {
   }
   return NONE;
 }
 async function takeUrgentStopDecision(opts) {
   if (opts.stopHookActive) return null;
-  const { block } = await offer(opts, true);
+  const pending = await offer(opts, true);
+  const { block } = pending;
   if (!block) return null;
   return {
+    [reserve]: pending[reserve],
     decision: "block",
     reason: [
       "Before this turn ends, Memlin needs the user to answer one memory decision that should not wait.",
@@ -41444,7 +41501,7 @@ async function planLightCapture(snapshot, file2, cwd, permit, notice, now, flush
     return null;
   }
   const event = hash2([accountId, projectId, sessionId, wire].join("\0"));
-  const pending = { ...cursor, pending: { event, end, id: randomUUID12() } };
+  const pending = { ...cursor, pending: { event, end, id: randomUUID13() } };
   return {
     text: delta,
     beforePost: async () => {
@@ -42965,10 +43022,10 @@ async function runCaptureHandler(payload, opts, cursorEnd) {
     result = cutoff;
   } else {
     const network = new AbortController();
-    const reserve = Math.min(650, Math.max(0, (deadlineAt - Date.now()) / 5));
+    const reserve2 = Math.min(650, Math.max(0, (deadlineAt - Date.now()) / 5));
     const cancel = setTimeout(
       () => network.abort(),
-      Math.max(1, deadlineAt - Date.now() - reserve)
+      Math.max(1, deadlineAt - Date.now() - reserve2)
     );
     try {
       result = await withHookDeadline(
@@ -43250,7 +43307,8 @@ async function handleStop(payload, opts, {
       stopHookActive: payload.stop_hook_active === true,
       cwd
     }).catch(() => null);
-    if (urgent && Date.now() < deadlineAt) process.stdout.write(JSON.stringify(urgent));
+    if (urgent && Date.now() < deadlineAt)
+      await writeDecisionFrame(urgent, async (question) => !!question && !signal.aborted && Date.now() < deadlineAt && writeHookOutput(JSON.stringify(question)));
     mark("decision");
   }
   return checkpoint;
@@ -43258,7 +43316,7 @@ async function handleStop(payload, opts, {
 
 // packages/plugin-core/dist/plan-sync.js
 init_dist();
-import { randomUUID as randomUUID13 } from "node:crypto";
+import { randomUUID as randomUUID14 } from "node:crypto";
 import { constants as constants7, promises as fs22 } from "node:fs";
 import os22 from "node:os";
 import path31 from "node:path";
