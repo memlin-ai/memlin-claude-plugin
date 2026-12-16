@@ -27206,7 +27206,7 @@ import path31 from "node:path";
 import { promises as fs9 } from "node:fs";
 import path12 from "node:path";
 import os12 from "node:os";
-import { randomUUID as randomUUID7 } from "node:crypto";
+import { createHash as createHash5, randomUUID as randomUUID7 } from "node:crypto";
 
 // packages/plugin-core/dist/auth.js
 init_atomic_rename();
@@ -28411,7 +28411,7 @@ async function readPrivateState() {
     return { sessions: {} };
   }
 }
-async function updatePrivateState(now, mutate) {
+async function updatePrivateState(now, mutate, current) {
   const root = path10.join(path10.dirname(stateFile()), "private-state");
   await fs7.mkdir(root, { recursive: true, mode: 448 });
   const signal = AbortSignal.timeout(1250);
@@ -28419,6 +28419,7 @@ async function updatePrivateState(now, mutate) {
   try {
     signal.throwIfAborted();
     const state = await readPrivateState();
+    if (current && !await current()) return false;
     if (!mutate(state)) return false;
     await writePrivateState(state, now);
     return true;
@@ -28479,9 +28480,9 @@ function accountPrivateActive(state, accountId, now) {
   const entry = state.accounts?.[accountId];
   return Boolean(entry && (entry.until === null || entry.until > now));
 }
-async function notePrivateUntil(accountId, header, now = Date.now(), levelHeader = null) {
+async function notePrivateUntil(accountId, header, now = Date.now(), levelHeader = null, current) {
   const apply = (state) => applyAccountPolicy(state, accountId, header, now, levelHeader);
-  if (apply(await readPrivateState())) await updatePrivateState(now, apply);
+  if (apply(await readPrivateState())) await updatePrivateState(now, apply, current);
 }
 function applyAccountPolicy(state, accountId, header, now, levelHeader) {
   if (header === "denied") {
@@ -29260,7 +29261,7 @@ function agentDevice() {
 var cachedAgentVersion = null;
 function agentVersion() {
   if (cachedAgentVersion) return cachedAgentVersion;
-  cachedAgentVersion = "0.2.136";
+  cachedAgentVersion = "0.2.137";
   return cachedAgentVersion;
 }
 function agentCapabilities() {
@@ -29411,6 +29412,13 @@ var MemlinApiClient = class {
     this.cfg = cfg;
   }
   cfg;
+  get sessionCacheKey() {
+    return this.cfg.session?.cacheKey;
+  }
+  async checkSession() {
+    if (this.cfg.session && !await this.cfg.session.current())
+      throw new MemlinApiError("Memlin sign-in changed. Choose your account again.", 409, "session_changed");
+  }
   /** The configured account (the light-gate cache key when a call names none). */
   get defaultAccountId() {
     return this.cfg.accountId;
@@ -29476,6 +29484,7 @@ var MemlinApiClient = class {
       opts.requestTimeoutMs ?? this.cfg.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS
     );
     for (let attempt = 1; ; attempt++) {
+      if (this.cfg.session) await this.checkSession();
       let res;
       let text2;
       try {
@@ -29510,6 +29519,7 @@ var MemlinApiClient = class {
         } catch {
         }
       }
+      if (this.cfg.session) await this.checkSession();
       const refusalCode = await this.noteAuthOutcome(res.status, parsed, refusalAccountId);
       const refusedCode = parsed?.code;
       const privateRefusal = refusedCode === "private_mode" || refusedCode === "read_only_mode";
@@ -29518,7 +29528,8 @@ var MemlinApiClient = class {
           refusalAccountId,
           res.headers.get(PRIVATE_UNTIL_HEADER) ?? parsed?.private_until ?? null,
           Date.now(),
-          res.headers.get(PRIVATE_LEVEL_HEADER) ?? (refusedCode === "read_only_mode" ? "read_only" : null)
+          res.headers.get(PRIVATE_LEVEL_HEADER) ?? (refusedCode === "read_only_mode" ? "read_only" : null),
+          this.cfg.session?.current
         ).catch(() => {
         });
       }
@@ -29631,6 +29642,7 @@ var MemlinApiClient = class {
     );
     const timeoutSignal = AbortSignal.timeout(timeoutMs);
     const signal = opts.signal ? AbortSignal.any([opts.signal, timeoutSignal]) : timeoutSignal;
+    if (this.cfg.session) await this.checkSession();
     let response;
     try {
       response = await fetch(url2, {
@@ -29641,6 +29653,14 @@ var MemlinApiClient = class {
       });
     } catch (error40) {
       throw unreachableError(url2, error40, timeoutMs);
+    }
+    if (this.cfg.session) {
+      try {
+        await this.checkSession();
+      } catch (error40) {
+        await response.body?.cancel().catch(() => void 0);
+        throw error40;
+      }
     }
     if (response.ok) {
       if (opts.checkpointScope === 2 && response.headers.get("Memlin-Checkpoint-Scope") !== "2") {
@@ -30902,21 +30922,42 @@ async function getIdentityBoundAccessToken(config2) {
   }
   return accessToken;
 }
-async function getApi(opts = {}) {
+function getApi(opts = {}) {
+  return apiContext(opts);
+}
+function serviceActorKey(config2) {
+  if (!config2?.user_id || !config2.auth0_sub) return null;
+  return createHash5("sha256").update(JSON.stringify([resolveServiceApiUrl(config2), config2.user_id, config2.auth0_sub])).digest("hex");
+}
+var accountGeneration = 0;
+function accountSession(config2) {
+  const generation = accountGeneration;
+  const actor = serviceActorKey(config2);
+  return {
+    cacheKey: JSON.stringify([generation, config2.account_id, actor]),
+    current: async () => {
+      const [latest, token] = await Promise.all([readConfig(), readPersistedToken()]);
+      return Boolean(
+        generation === accountGeneration && actor && latest?.account_id === config2.account_id && serviceActorKey(latest) === actor && token && configMatchesAccessToken(latest, token.access_token)
+      );
+    }
+  };
+}
+async function apiContext(opts, accountOnly = false) {
   opts.signal?.throwIfAborted();
   const config2 = await readConfig();
   if (!config2) {
     opts.onUnavailable?.("unconfigured");
     return null;
   }
+  const session = accountOnly ? accountSession(config2) : void 0;
   try {
     await getIdentityBoundAccessToken(config2);
   } catch {
     opts.onUnavailable?.("authentication_unavailable");
     return null;
   }
-  const cwd = opts.cwd ?? process.cwd();
-  const overlay = await findWorkspaceBinding(cwd);
+  const overlay = accountOnly ? null : await findWorkspaceBinding(opts.cwd ?? process.cwd());
   const { workspaceBound, workspaceRoot, workspaceAccountName } = applyWorkspaceOverlay(
     config2,
     overlay
@@ -30929,7 +30970,8 @@ async function getApi(opts = {}) {
     baseUrl: apiUrl,
     ...opts.signal ? { signal: opts.signal } : {},
     getAccessToken: () => getIdentityBoundAccessToken(config2),
-    accountId: config2.account_id,
+    accountId: accountOnly ? opts.captureAccountId ?? config2.account_id : config2.account_id,
+    ...session ? { session } : {},
     authRefusal: { binding: workspaceRoot, accountName: workspaceAccountName },
     privateSession,
     readOnlySession
@@ -31158,7 +31200,7 @@ import path19 from "node:path";
 // packages/plugin-core/dist/light/fs.js
 init_dist();
 import { promises as fsp, constants as constants4 } from "node:fs";
-import { createHash as createHash5 } from "node:crypto";
+import { createHash as createHash6 } from "node:crypto";
 import path15 from "node:path";
 var nodeLightFs = {
   lstat: (p) => fsp.lstat(p),
@@ -31364,7 +31406,7 @@ var HostReader = class {
       const st = await handle.stat();
       if (!st.isFile() || st.size > maxBytes)
         return null;
-      const hash4 = createHash5("sha256");
+      const hash4 = createHash6("sha256");
       const chunk = Buffer.alloc(64 * 1024);
       let position = 0;
       for (; ; ) {
@@ -31464,19 +31506,19 @@ var HostReader = class {
   }
 };
 function lightContentHash(body) {
-  return createHash5("sha256").update(normalizeLightBody(body), "utf8").digest("hex");
+  return createHash6("sha256").update(normalizeLightBody(body), "utf8").digest("hex");
 }
 
 // packages/plugin-core/dist/light/native-plan-sources.js
 import path17 from "node:path";
-import { createHash as createHash7 } from "node:crypto";
+import { createHash as createHash8 } from "node:crypto";
 
 // packages/plugin-core/dist/plan-holds.js
-import { createHash as createHash6 } from "node:crypto";
+import { createHash as createHash7 } from "node:crypto";
 import path16 from "node:path";
 function holdKey(file2) {
   const abs = path16.resolve(file2);
-  return createHash6("sha256").update(process.platform === "win32" ? abs.toLowerCase() : abs).digest("hex");
+  return createHash7("sha256").update(process.platform === "win32" ? abs.toLowerCase() : abs).digest("hex");
 }
 
 // packages/plugin-core/dist/light/native-plan-sources.js
@@ -31540,7 +31582,8 @@ var inflight = /* @__PURE__ */ new Map();
 async function isLightAccount(api, accountId, opts = {}) {
   if (!api || typeof api.lightStatus !== "function") return false;
   const now = opts.now ?? Date.now;
-  const key2 = accountId || api.defaultAccountId || "";
+  const account = accountId || api.defaultAccountId || "";
+  const key2 = api.sessionCacheKey ? JSON.stringify([api.sessionCacheKey, account]) : account;
   const hit = cache.get(key2);
   if (hit && now() - hit.at < LIGHT_GATE_TTL_MS) return hit.light;
   const pending = inflight.get(key2);
@@ -32639,7 +32682,7 @@ import { execSync as execSync3 } from "node:child_process";
 import path30 from "node:path";
 
 // packages/plugin-core/dist/automatic-capture.js
-import { createHash as createHash8 } from "node:crypto";
+import { createHash as createHash9 } from "node:crypto";
 import { promises as fs15 } from "node:fs";
 import os20 from "node:os";
 import path28 from "node:path";
@@ -32653,7 +32696,7 @@ function marker(scope) {
   if (!/^https?:$/.test(service.protocol) || service.username || service.password || service.search || service.hash)
     throw new Error("Unverified service");
   const canonical2 = (id2) => /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id2) ? id2.toLowerCase() : id2;
-  const id = createHash8("sha256").update(
+  const id = createHash9("sha256").update(
     JSON.stringify([
       service.href.replace(/\/+$/, ""),
       canonical2(userId),
@@ -32684,12 +32727,12 @@ async function automaticCaptureDenied(scope) {
 // packages/plugin-core/dist/commit-turn.js
 init_dist();
 init_atomic_rename();
-import { createHash as createHash9, randomBytes } from "node:crypto";
+import { createHash as createHash10, randomBytes } from "node:crypto";
 import { constants as constants6, promises as fs16 } from "node:fs";
 import os21 from "node:os";
 import path29 from "node:path";
 var TTL = 5 * 6e4;
-var hash3 = (...parts) => createHash9("sha256").update(JSON.stringify(parts)).digest("hex");
+var hash3 = (...parts) => createHash10("sha256").update(JSON.stringify(parts)).digest("hex");
 var hex = (v) => typeof v === "string" && /^[a-f0-9]{64}$/.test(v);
 async function slot(scope, create = false) {
   const dir = path29.join(os21.homedir(), ".config", "memlin", "commit-turns");
@@ -32869,7 +32912,7 @@ init_workspace_binding();
 
 // packages/plugin-core/dist/scribe-notice.js
 init_dist();
-import { createHash as createHash10 } from "node:crypto";
+import { createHash as createHash11 } from "node:crypto";
 
 // packages/plugin-core/dist/scribe-window.js
 import { randomUUID as randomUUID10 } from "node:crypto";
@@ -32891,7 +32934,7 @@ async function noticeScope(session, cwd, expected) {
     const { account_id: account, project_id: project } = pin.binding;
     const service = resolveServiceApiUrl(config2);
     if (!account || !project || expected && (expected.accountId !== account || expected.projectId !== project || expected.userId !== config2.user_id || expected.serviceUrl !== service) || await captureLevel(session, Date.now(), account)) return null;
-    return createHash10("sha256").update(JSON.stringify([
+    return createHash11("sha256").update(JSON.stringify([
       service,
       config2.user_id,
       config2.auth0_sub,

@@ -25897,7 +25897,7 @@ import { execFileSync as execFileSync2, spawnSync } from "node:child_process";
 import { promises as fs9 } from "node:fs";
 import path11 from "node:path";
 import os11 from "node:os";
-import { randomUUID as randomUUID7 } from "node:crypto";
+import { createHash as createHash5, randomUUID as randomUUID7 } from "node:crypto";
 
 // packages/plugin-core/dist/auth.js
 init_atomic_rename();
