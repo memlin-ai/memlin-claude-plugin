@@ -26663,9 +26663,20 @@ async function companionRequest(method, body, opts = {}) {
   });
 }
 async function companionStatus(opts = {}) {
-  const status = await companionRequest("status.get", {}, opts);
+  const brief = opts.includeWorkspaces === false;
+  const status = await companionRequest(
+    "status.get",
+    brief ? { include_workspaces: false } : {},
+    opts
+  );
   if (!status) return null;
-  if (status.protocol < MIN_COMPANION_PROTOCOL || status.protocol > MAX_COMPANION_PROTOCOL) {
+  const count2 = status.registered_workspace_count;
+  if (status.workspaces_omitted !== void 0 || count2 !== void 0) {
+    if (!brief || status.workspaces_omitted !== true || !Array.isArray(status.workspaces) || status.workspaces.length !== 0 || typeof count2 !== "number" || !Number.isSafeInteger(count2) || count2 < 0) {
+      return null;
+    }
+  }
+  if (!Number.isInteger(status.protocol) || status.protocol < MIN_COMPANION_PROTOCOL || status.protocol > MAX_COMPANION_PROTOCOL) {
     return null;
   }
   return status;
@@ -26742,7 +26753,7 @@ function companionDelegationEnabled(env = process.env) {
 }
 async function companionForDelegation() {
   if (!companionDelegationEnabled()) return null;
-  const status = await companionStatus();
+  const status = await companionStatus({ includeWorkspaces: false });
   return isCompanionHealthyForDelegation(status) ? status : null;
 }
 function resetCompanionClientCache() {
@@ -27448,6 +27459,7 @@ var init_capture_gap = __esm({
 function isDelegatedHook(input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) return false;
   const hook = input;
+  if ("rootConversationId" in hook && (typeof hook.rootConversationId !== "string" || !hook.rootConversationId.trim() || hook.rootConversationId !== hook.conversationId)) return true;
   const event = hook.hook_event_name ?? hook.hookEventName;
   if (typeof event === "string" && /^subagent(?:start|stop)$/i.test(event)) return true;
   return hook.is_subagent === true || hook.isSubagent === true || hook.isSidechain === true || hook.is_sidechain === true || hook.delegated === true || hook.is_parallel_worker === true || hook.isParallelWorker === true || [
@@ -28061,7 +28073,7 @@ function agentDevice() {
 }
 function agentVersion() {
   if (cachedAgentVersion) return cachedAgentVersion;
-  cachedAgentVersion = "0.2.127";
+  cachedAgentVersion = "0.2.128";
   return cachedAgentVersion;
 }
 function agentCapabilities() {
@@ -31410,7 +31422,7 @@ var PLUGIN_RUNTIME_TIMEOUT_MS = 150;
 var VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:[-+][0-9A-Za-z.-]+)?$/;
 var HOSTS3 = /* @__PURE__ */ new Set(["cursor", "antigravity", "codex", "claude-code", "windsurf", "vscode"]);
 function ownVersion() {
-  const version2 = "0.2.127";
+  const version2 = "0.2.128";
   return typeof version2 === "string" && VERSION.test(version2) ? version2 : null;
 }
 async function reportPluginRuntime(report) {

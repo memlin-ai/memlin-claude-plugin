@@ -26143,9 +26143,20 @@ async function companionRequest(method, body, opts = {}) {
   });
 }
 async function companionStatus(opts = {}) {
-  const status = await companionRequest("status.get", {}, opts);
+  const brief = opts.includeWorkspaces === false;
+  const status = await companionRequest(
+    "status.get",
+    brief ? { include_workspaces: false } : {},
+    opts
+  );
   if (!status) return null;
-  if (status.protocol < MIN_COMPANION_PROTOCOL || status.protocol > MAX_COMPANION_PROTOCOL) {
+  const count = status.registered_workspace_count;
+  if (status.workspaces_omitted !== void 0 || count !== void 0) {
+    if (!brief || status.workspaces_omitted !== true || !Array.isArray(status.workspaces) || status.workspaces.length !== 0 || typeof count !== "number" || !Number.isSafeInteger(count) || count < 0) {
+      return null;
+    }
+  }
+  if (!Number.isInteger(status.protocol) || status.protocol < MIN_COMPANION_PROTOCOL || status.protocol > MAX_COMPANION_PROTOCOL) {
     return null;
   }
   return status;
@@ -26222,7 +26233,7 @@ function companionDelegationEnabled(env = process.env) {
 }
 async function companionForDelegation() {
   if (!companionDelegationEnabled()) return null;
-  const status = await companionStatus();
+  const status = await companionStatus({ includeWorkspaces: false });
   return isCompanionHealthyForDelegation(status) ? status : null;
 }
 function resetCompanionClientCache() {
@@ -27467,7 +27478,7 @@ function agentDevice() {
 var cachedAgentVersion = null;
 function agentVersion() {
   if (cachedAgentVersion) return cachedAgentVersion;
-  cachedAgentVersion = "0.2.127";
+  cachedAgentVersion = "0.2.128";
   return cachedAgentVersion;
 }
 function agentCapabilities() {
