@@ -323,10 +323,10 @@ var init_util = __esm({
           return obj[e];
         });
       };
-      util2.objectKeys = typeof Object.keys === "function" ? (obj) => Object.keys(obj) : (object2) => {
+      util2.objectKeys = typeof Object.keys === "function" ? (obj) => Object.keys(obj) : (object4) => {
         const keys = [];
-        for (const key in object2) {
-          if (Object.prototype.hasOwnProperty.call(object2, key)) {
+        for (const key in object4) {
+          if (Object.prototype.hasOwnProperty.call(object4, key)) {
             keys.push(key);
           }
         }
@@ -5906,8 +5906,8 @@ var require_null = __commonJS({
     function constructYamlNull() {
       return null;
     }
-    function isNull(object2) {
-      return object2 === null;
+    function isNull(object4) {
+      return object4 === null;
     }
     module2.exports = new Type("tag:yaml.org,2002:null", {
       kind: "scalar",
@@ -5946,8 +5946,8 @@ var require_bool = __commonJS({
     function constructYamlBoolean(data) {
       return data === "true" || data === "True" || data === "TRUE";
     }
-    function isBoolean(object2) {
-      return Object.prototype.toString.call(object2) === "[object Boolean]";
+    function isBoolean(object4) {
+      return Object.prototype.toString.call(object4) === "[object Boolean]";
     }
     module2.exports = new Type("tag:yaml.org,2002:bool", {
       kind: "scalar",
@@ -5955,14 +5955,14 @@ var require_bool = __commonJS({
       construct: constructYamlBoolean,
       predicate: isBoolean,
       represent: {
-        lowercase: function(object2) {
-          return object2 ? "true" : "false";
+        lowercase: function(object4) {
+          return object4 ? "true" : "false";
         },
-        uppercase: function(object2) {
-          return object2 ? "TRUE" : "FALSE";
+        uppercase: function(object4) {
+          return object4 ? "TRUE" : "FALSE";
         },
-        camelcase: function(object2) {
-          return object2 ? "True" : "False";
+        camelcase: function(object4) {
+          return object4 ? "True" : "False";
         }
       },
       defaultStyle: "lowercase"
@@ -6069,8 +6069,8 @@ var require_int = __commonJS({
       }
       return sign * parseInt(value, 10);
     }
-    function isInteger(object2) {
-      return Object.prototype.toString.call(object2) === "[object Number]" && (object2 % 1 === 0 && !common2.isNegativeZero(object2));
+    function isInteger(object4) {
+      return Object.prototype.toString.call(object4) === "[object Number]" && (object4 % 1 === 0 && !common2.isNegativeZero(object4));
     }
     module2.exports = new Type("tag:yaml.org,2002:int", {
       kind: "scalar",
@@ -6149,9 +6149,9 @@ var require_float = __commonJS({
       return sign * parseFloat(value, 10);
     }
     var SCIENTIFIC_WITHOUT_DOT = /^[-+]?[0-9]+e/;
-    function representYamlFloat(object2, style) {
+    function representYamlFloat(object4, style) {
       var res;
-      if (isNaN(object2)) {
+      if (isNaN(object4)) {
         switch (style) {
           case "lowercase":
             return ".nan";
@@ -6160,7 +6160,7 @@ var require_float = __commonJS({
           case "camelcase":
             return ".NaN";
         }
-      } else if (Number.POSITIVE_INFINITY === object2) {
+      } else if (Number.POSITIVE_INFINITY === object4) {
         switch (style) {
           case "lowercase":
             return ".inf";
@@ -6169,7 +6169,7 @@ var require_float = __commonJS({
           case "camelcase":
             return ".Inf";
         }
-      } else if (Number.NEGATIVE_INFINITY === object2) {
+      } else if (Number.NEGATIVE_INFINITY === object4) {
         switch (style) {
           case "lowercase":
             return "-.inf";
@@ -6178,14 +6178,14 @@ var require_float = __commonJS({
           case "camelcase":
             return "-.Inf";
         }
-      } else if (common2.isNegativeZero(object2)) {
+      } else if (common2.isNegativeZero(object4)) {
         return "-0.0";
       }
-      res = object2.toString(10);
+      res = object4.toString(10);
       return SCIENTIFIC_WITHOUT_DOT.test(res) ? res.replace("e", ".e") : res;
     }
-    function isFloat(object2) {
-      return Object.prototype.toString.call(object2) === "[object Number]" && (object2 % 1 !== 0 || common2.isNegativeZero(object2));
+    function isFloat(object4) {
+      return Object.prototype.toString.call(object4) === "[object Number]" && (object4 % 1 !== 0 || common2.isNegativeZero(object4));
     }
     module2.exports = new Type("tag:yaml.org,2002:float", {
       kind: "scalar",
@@ -6278,8 +6278,8 @@ var require_timestamp = __commonJS({
       if (delta) date5.setTime(date5.getTime() - delta);
       return date5;
     }
-    function representYamlTimestamp(object2) {
-      return object2.toISOString();
+    function representYamlTimestamp(object4) {
+      return object4.toISOString();
     }
     module2.exports = new Type("tag:yaml.org,2002:timestamp", {
       kind: "scalar",
@@ -6356,8 +6356,8 @@ var require_binary = __commonJS({
       }
       return result;
     }
-    function representYamlBinary(object2) {
-      var result = "", bits = 0, idx, tail, max = object2.length, map2 = BASE64_MAP;
+    function representYamlBinary(object4) {
+      var result = "", bits = 0, idx, tail, max = object4.length, map2 = BASE64_MAP;
       for (idx = 0; idx < max; idx++) {
         if (idx % 3 === 0 && idx) {
           result += map2[bits >> 18 & 63];
@@ -6365,7 +6365,7 @@ var require_binary = __commonJS({
           result += map2[bits >> 6 & 63];
           result += map2[bits & 63];
         }
-        bits = (bits << 8) + object2[idx];
+        bits = (bits << 8) + object4[idx];
       }
       tail = max % 3;
       if (tail === 0) {
@@ -6386,8 +6386,8 @@ var require_binary = __commonJS({
       }
       return result;
     }
-    function isBinary(object2) {
-      return NodeBuffer && NodeBuffer.isBuffer(object2);
+    function isBinary(object4) {
+      return NodeBuffer && NodeBuffer.isBuffer(object4);
     }
     module2.exports = new Type("tag:yaml.org,2002:binary", {
       kind: "scalar",
@@ -6408,9 +6408,9 @@ var require_omap = __commonJS({
     var _toString = Object.prototype.toString;
     function resolveYamlOmap(data) {
       if (data === null) return true;
-      var objectKeys = [], index, length, pair, pairKey, pairHasKey, object2 = data;
-      for (index = 0, length = object2.length; index < length; index += 1) {
-        pair = object2[index];
+      var objectKeys = [], index, length, pair, pairKey, pairHasKey, object4 = data;
+      for (index = 0, length = object4.length; index < length; index += 1) {
+        pair = object4[index];
         pairHasKey = false;
         if (_toString.call(pair) !== "[object Object]") return false;
         for (pairKey in pair) {
@@ -6444,10 +6444,10 @@ var require_pairs = __commonJS({
     var _toString = Object.prototype.toString;
     function resolveYamlPairs(data) {
       if (data === null) return true;
-      var index, length, pair, keys, result, object2 = data;
-      result = new Array(object2.length);
-      for (index = 0, length = object2.length; index < length; index += 1) {
-        pair = object2[index];
+      var index, length, pair, keys, result, object4 = data;
+      result = new Array(object4.length);
+      for (index = 0, length = object4.length; index < length; index += 1) {
+        pair = object4[index];
         if (_toString.call(pair) !== "[object Object]") return false;
         keys = Object.keys(pair);
         if (keys.length !== 1) return false;
@@ -6457,10 +6457,10 @@ var require_pairs = __commonJS({
     }
     function constructYamlPairs(data) {
       if (data === null) return [];
-      var index, length, pair, keys, result, object2 = data;
-      result = new Array(object2.length);
-      for (index = 0, length = object2.length; index < length; index += 1) {
-        pair = object2[index];
+      var index, length, pair, keys, result, object4 = data;
+      result = new Array(object4.length);
+      for (index = 0, length = object4.length; index < length; index += 1) {
+        pair = object4[index];
         keys = Object.keys(pair);
         result[index] = [keys[0], pair[keys[0]]];
       }
@@ -6482,10 +6482,10 @@ var require_set = __commonJS({
     var _hasOwnProperty = Object.prototype.hasOwnProperty;
     function resolveYamlSet(data) {
       if (data === null) return true;
-      var key, object2 = data;
-      for (key in object2) {
-        if (_hasOwnProperty.call(object2, key)) {
-          if (object2[key] !== null) return false;
+      var key, object4 = data;
+      for (key in object4) {
+        if (_hasOwnProperty.call(object4, key)) {
+          if (object4[key] !== null) return false;
         }
       }
       return true;
@@ -6538,8 +6538,8 @@ var require_undefined = __commonJS({
     function representJavascriptUndefined() {
       return "";
     }
-    function isUndefined(object2) {
-      return typeof object2 === "undefined";
+    function isUndefined(object4) {
+      return typeof object4 === "undefined";
     }
     module2.exports = new Type("tag:yaml.org,2002:js/undefined", {
       kind: "scalar",
@@ -6575,15 +6575,15 @@ var require_regexp = __commonJS({
       }
       return new RegExp(regexp, modifiers);
     }
-    function representJavascriptRegExp(object2) {
-      var result = "/" + object2.source + "/";
-      if (object2.global) result += "g";
-      if (object2.multiline) result += "m";
-      if (object2.ignoreCase) result += "i";
+    function representJavascriptRegExp(object4) {
+      var result = "/" + object4.source + "/";
+      if (object4.global) result += "g";
+      if (object4.multiline) result += "m";
+      if (object4.ignoreCase) result += "i";
       return result;
     }
-    function isRegExp(object2) {
-      return Object.prototype.toString.call(object2) === "[object RegExp]";
+    function isRegExp(object4) {
+      return Object.prototype.toString.call(object4) === "[object RegExp]";
     }
     module2.exports = new Type("tag:yaml.org,2002:js/regexp", {
       kind: "scalar",
@@ -6634,11 +6634,11 @@ var require_function = __commonJS({
       }
       return new Function(params, "return " + source.slice(body[0], body[1]));
     }
-    function representJavascriptFunction(object2) {
-      return object2.toString();
+    function representJavascriptFunction(object4) {
+      return object4.toString();
     }
-    function isFunction(object2) {
-      return Object.prototype.toString.call(object2) === "[object Function]";
+    function isFunction(object4) {
+      return Object.prototype.toString.call(object4) === "[object Function]";
     }
     module2.exports = new Type("tag:yaml.org,2002:js/function", {
       kind: "scalar",
@@ -6746,16 +6746,16 @@ var require_loader = __commonJS({
         (c - 65536 & 1023) + 56320
       );
     }
-    function setProperty(object2, key, value) {
+    function setProperty(object4, key, value) {
       if (key === "__proto__") {
-        Object.defineProperty(object2, key, {
+        Object.defineProperty(object4, key, {
           configurable: true,
           enumerable: true,
           writable: true,
           value
         });
       } else {
-        object2[key] = value;
+        object4[key] = value;
       }
     }
     var simpleEscapeCheck = new Array(256);
@@ -8107,10 +8107,10 @@ var require_dumper = __commonJS({
       }
       return result;
     }
-    function writeFlowSequence(state, level, object2) {
+    function writeFlowSequence(state, level, object4) {
       var _result = "", _tag = state.tag, index, length;
-      for (index = 0, length = object2.length; index < length; index += 1) {
-        if (writeNode(state, level, object2[index], false, false)) {
+      for (index = 0, length = object4.length; index < length; index += 1) {
+        if (writeNode(state, level, object4[index], false, false)) {
           if (index !== 0) _result += "," + (!state.condenseFlow ? " " : "");
           _result += state.dump;
         }
@@ -8118,10 +8118,10 @@ var require_dumper = __commonJS({
       state.tag = _tag;
       state.dump = "[" + _result + "]";
     }
-    function writeBlockSequence(state, level, object2, compact) {
+    function writeBlockSequence(state, level, object4, compact) {
       var _result = "", _tag = state.tag, index, length;
-      for (index = 0, length = object2.length; index < length; index += 1) {
-        if (writeNode(state, level + 1, object2[index], true, true)) {
+      for (index = 0, length = object4.length; index < length; index += 1) {
+        if (writeNode(state, level + 1, object4[index], true, true)) {
           if (!compact || index !== 0) {
             _result += generateNextLine(state, level);
           }
@@ -8136,14 +8136,14 @@ var require_dumper = __commonJS({
       state.tag = _tag;
       state.dump = _result || "[]";
     }
-    function writeFlowMapping(state, level, object2) {
-      var _result = "", _tag = state.tag, objectKeyList = Object.keys(object2), index, length, objectKey, objectValue, pairBuffer;
+    function writeFlowMapping(state, level, object4) {
+      var _result = "", _tag = state.tag, objectKeyList = Object.keys(object4), index, length, objectKey, objectValue, pairBuffer;
       for (index = 0, length = objectKeyList.length; index < length; index += 1) {
         pairBuffer = "";
         if (index !== 0) pairBuffer += ", ";
         if (state.condenseFlow) pairBuffer += '"';
         objectKey = objectKeyList[index];
-        objectValue = object2[objectKey];
+        objectValue = object4[objectKey];
         if (!writeNode(state, level, objectKey, false, false)) {
           continue;
         }
@@ -8158,8 +8158,8 @@ var require_dumper = __commonJS({
       state.tag = _tag;
       state.dump = "{" + _result + "}";
     }
-    function writeBlockMapping(state, level, object2, compact) {
-      var _result = "", _tag = state.tag, objectKeyList = Object.keys(object2), index, length, objectKey, objectValue, explicitPair, pairBuffer;
+    function writeBlockMapping(state, level, object4, compact) {
+      var _result = "", _tag = state.tag, objectKeyList = Object.keys(object4), index, length, objectKey, objectValue, explicitPair, pairBuffer;
       if (state.sortKeys === true) {
         objectKeyList.sort();
       } else if (typeof state.sortKeys === "function") {
@@ -8173,7 +8173,7 @@ var require_dumper = __commonJS({
           pairBuffer += generateNextLine(state, level);
         }
         objectKey = objectKeyList[index];
-        objectValue = object2[objectKey];
+        objectValue = object4[objectKey];
         if (!writeNode(state, level + 1, objectKey, true, true, true)) {
           continue;
         }
@@ -8203,19 +8203,19 @@ var require_dumper = __commonJS({
       state.tag = _tag;
       state.dump = _result || "{}";
     }
-    function detectType(state, object2, explicit) {
+    function detectType(state, object4, explicit) {
       var _result, typeList, index, length, type, style;
       typeList = explicit ? state.explicitTypes : state.implicitTypes;
       for (index = 0, length = typeList.length; index < length; index += 1) {
         type = typeList[index];
-        if ((type.instanceOf || type.predicate) && (!type.instanceOf || typeof object2 === "object" && object2 instanceof type.instanceOf) && (!type.predicate || type.predicate(object2))) {
+        if ((type.instanceOf || type.predicate) && (!type.instanceOf || typeof object4 === "object" && object4 instanceof type.instanceOf) && (!type.predicate || type.predicate(object4))) {
           state.tag = explicit ? type.tag : "?";
           if (type.represent) {
             style = state.styleMap[type.tag] || type.defaultStyle;
             if (_toString.call(type.represent) === "[object Function]") {
-              _result = type.represent(object2, style);
+              _result = type.represent(object4, style);
             } else if (_hasOwnProperty.call(type.represent, style)) {
-              _result = type.represent[style](object2, style);
+              _result = type.represent[style](object4, style);
             } else {
               throw new YAMLException("!<" + type.tag + '> tag resolver accepts not "' + style + '" style');
             }
@@ -8226,11 +8226,11 @@ var require_dumper = __commonJS({
       }
       return false;
     }
-    function writeNode(state, level, object2, block, compact, iskey) {
+    function writeNode(state, level, object4, block, compact, iskey) {
       state.tag = null;
-      state.dump = object2;
-      if (!detectType(state, object2, false)) {
-        detectType(state, object2, true);
+      state.dump = object4;
+      if (!detectType(state, object4, false)) {
+        detectType(state, object4, true);
       }
       var type = _toString.call(state.dump);
       if (block) {
@@ -8238,7 +8238,7 @@ var require_dumper = __commonJS({
       }
       var objectOrArray = type === "[object Object]" || type === "[object Array]", duplicateIndex, duplicate;
       if (objectOrArray) {
-        duplicateIndex = state.duplicates.indexOf(object2);
+        duplicateIndex = state.duplicates.indexOf(object4);
         duplicate = duplicateIndex !== -1;
       }
       if (state.tag !== null && state.tag !== "?" || duplicate || state.indent !== 2 && level > 0) {
@@ -8289,32 +8289,32 @@ var require_dumper = __commonJS({
       }
       return true;
     }
-    function getDuplicateReferences(object2, state) {
+    function getDuplicateReferences(object4, state) {
       var objects = [], duplicatesIndexes = [], index, length;
-      inspectNode(object2, objects, duplicatesIndexes);
+      inspectNode(object4, objects, duplicatesIndexes);
       for (index = 0, length = duplicatesIndexes.length; index < length; index += 1) {
         state.duplicates.push(objects[duplicatesIndexes[index]]);
       }
       state.usedDuplicates = new Array(length);
     }
-    function inspectNode(object2, objects, duplicatesIndexes) {
+    function inspectNode(object4, objects, duplicatesIndexes) {
       var objectKeyList, index, length;
-      if (object2 !== null && typeof object2 === "object") {
-        index = objects.indexOf(object2);
+      if (object4 !== null && typeof object4 === "object") {
+        index = objects.indexOf(object4);
         if (index !== -1) {
           if (duplicatesIndexes.indexOf(index) === -1) {
             duplicatesIndexes.push(index);
           }
         } else {
-          objects.push(object2);
-          if (Array.isArray(object2)) {
-            for (index = 0, length = object2.length; index < length; index += 1) {
-              inspectNode(object2[index], objects, duplicatesIndexes);
+          objects.push(object4);
+          if (Array.isArray(object4)) {
+            for (index = 0, length = object4.length; index < length; index += 1) {
+              inspectNode(object4[index], objects, duplicatesIndexes);
             }
           } else {
-            objectKeyList = Object.keys(object2);
+            objectKeyList = Object.keys(object4);
             for (index = 0, length = objectKeyList.length; index < length; index += 1) {
-              inspectNode(object2[objectKeyList[index]], objects, duplicatesIndexes);
+              inspectNode(object4[objectKeyList[index]], objects, duplicatesIndexes);
             }
           }
         }
@@ -9081,9 +9081,69 @@ var init_resolve_query_text = __esm({
 });
 
 // packages/shared/dist/sensitive-topics.js
+function detectSensitiveTopics(input, extra = []) {
+  if (!input) return { matched: false, topics: [] };
+  const topics = [];
+  for (const p of [...SENSITIVE_TOPIC_PATTERNS, ...extra]) {
+    p.regex.lastIndex = 0;
+    if (p.regex.test(input) && !topics.includes(p.topic)) topics.push(p.topic);
+  }
+  return { matched: topics.length > 0, topics };
+}
+var SENSITIVE_TOPIC_PATTERNS;
 var init_sensitive_topics = __esm({
   "packages/shared/dist/sensitive-topics.js"() {
     "use strict";
+    SENSITIVE_TOPIC_PATTERNS = [
+      // ---------- Compensation / equity / HR ----------
+      {
+        topic: "compensation",
+        description: "Compensation package / plan / offer / intent",
+        regex: /\bcompensation (?:package|plan|structure|offer|model|intent|negotiation|bands?|ranges?)\b/i
+      },
+      {
+        topic: "equity-grant",
+        description: "Equity grant, vesting, cap table",
+        // No trailing \b — the "83(b)" branch ends in ')', a non-word char, so a
+        // trailing word-boundary can never match after it. The leading \b + the
+        // specific tokens are discriminating enough on their own.
+        regex: /\b(?:equity grant|stock options?|RSUs?|vesting schedule|\d+[- ]year cliff|cap table|409a|83\(b\))/i
+      },
+      {
+        topic: "salary",
+        description: "Base salary / salary bands / OTE / sign-on bonus",
+        regex: /\b(?:base salary|annual salary|salary (?:bands?|ranges?)|pay (?:bands?|scales?)|sign[- ]on bonus|\bOTE\b|on[- ]target earnings)\b/i
+      },
+      {
+        topic: "term-sheet",
+        description: "Term sheet / offer letter / employment agreement",
+        regex: /\b(?:term sheet|offer letter|employment agreement)\b/i
+      },
+      {
+        topic: "commission",
+        description: "Margin-share / commission / base+commission comp",
+        // "base+commission" (and "base plus commission") is comp-specific and rarely
+        // appears in product/eng memory — it's what the leaked comp skill's BODY said.
+        regex: /\b(?:margin[- ]share|commission (?:plan|structure|rate)|residual commission|base ?\+ ?commission|base plus commission)\b/i
+      },
+      // ---------- PII ----------
+      {
+        topic: "pii-ssn",
+        description: "US Social Security number (shape or label)",
+        regex: /\b\d{3}-\d{2}-\d{4}\b|\bsocial security number\b/i
+      },
+      {
+        topic: "pii-dob",
+        description: "Date of birth",
+        regex: /\b(?:date of birth|d\.o\.b\.)\b/i
+      },
+      // ---------- Banking ----------
+      {
+        topic: "banking",
+        description: "Bank routing / wire / IBAN / SWIFT",
+        regex: /\b(?:routing number|bank account number|wire transfer details|\bIBAN\b|SWIFT code)\b/i
+      }
+    ];
   }
 });
 
@@ -9342,6 +9402,9 @@ var init_current_work = __esm({
 });
 
 // packages/shared/dist/owner-turns.js
+function isSessionCancellation(task) {
+  return /^(?:stop(?: this task)?|cancel (?:it|this task))[.!]*$/i.test(task.trim());
+}
 function isReferenceOnlyTurn(task) {
   return REFERENCE_ONLY_TURN_PATTERNS.some((pattern) => pattern.test(task.trim()));
 }
@@ -9371,7 +9434,82 @@ function renderOwnerCorrections(quotes) {
 function sessionCorrectionsFit(quotes) {
   return quotes.length <= MAX_CORRECTION_SOURCES && renderOwnerCorrections(quotes).length <= OWNER_CORRECTIONS_MAX_CHARS;
 }
-var SourceHash, QuoteSource, Correction, PENDING_OWNER_TEXT_MAX, MAX_CORRECTION_SOURCES, SessionContextSchema, SESSION_CAPTURE_MESSAGE_MAX_CHARS, SESSION_CAPTURE_REQUEST_MAX_BYTES, SessionContextCaptureRequestSchema, SessionContextProposalSchema;
+function isRestrictionBody(message) {
+  if (message.length > 240 || /[\r\n\u2028\u2029]/.test(message)) return false;
+  return message.split(/(?<=[.!]) +/).every((part) => RESTRICTION.test(part));
+}
+function isWholeConstraint(message) {
+  if (isRestrictionBody(message)) return true;
+  if (message.length > 240) return false;
+  const label = OWNER_LABEL.exec(message);
+  return !!label && label[1].toLowerCase().startsWith("correction") && isRestrictionBody(message.slice(label[0].length)) && !redactSecretShapes(message).changed;
+}
+function restrictionThenReference(body) {
+  const clauses = body.split(/(?<=[.!]) +/);
+  const last = clauses.pop();
+  return clauses.length > 0 && isReferenceOnlyTurn(last) && clauses.every((c) => RESTRICTION.test(c));
+}
+function isSessionConstraintTurn(message) {
+  return isWholeConstraint(message.trim()) || WITHDRAW_CORRECTION.test(message.trim()) && !/[\r\n\u2028\u2029]/.test(message.trim());
+}
+function isDependentOwnerTurn(message) {
+  const text2 = message.trim();
+  const body = text2.replace(/^(?:new objective|objective|new task|task|goal):[ \t]*/i, "");
+  return !body || /^correction(?: for [^:\r\n]{1,64})?:/i.test(body) || isSessionConstraintTurn(body) || restrictionThenReference(body) || isReferenceOnlyTurn(body);
+}
+function conversationEvidence(message) {
+  const lines = message.split(/\r\n|[\r\n\u2028\u2029]/);
+  const dialogue = lines.length > 1 && (lines.filter((line) => PLAN.test(line)).length > 1 || /[?？]|\b(?:chat|transcript|conversation|example|dialogue)\b/i.test(message) || lines.some((line) => SPEAKER.test(line.trim()) || REPORTED.test(line)));
+  const blocked = new Uint8Array(message.length);
+  let offset = 0;
+  let fence = "";
+  let depth = 0;
+  let speaker = false;
+  let user = false;
+  let assistant = false;
+  let onlyRoles = /^<pasted_content>[\s\S]*<\/pasted_content>$/i.test(message.trim());
+  for (const line of lines) {
+    const text2 = line.replace(/<\/?pasted_content>/gi, "").trim();
+    const body = text2.replace(/^(?:new objective|objective|correction(?: for [^:]{1,64})?):\s*/i, "");
+    const role = SPEAKER.exec(body)?.[1]?.toLowerCase();
+    if (role === "user" || role === "human") user = true;
+    else if (role === "assistant") assistant = true;
+    else if (text2) onlyRoles = false;
+    if (text2 !== body) onlyRoles = false;
+    const marker = /^(?:```|~~~)/.exec(text2)?.[0];
+    let reference = !!fence || !!marker || depth > 0;
+    if (marker && (!fence || fence === marker)) fence = fence ? "" : marker;
+    if (!fence && !marker) {
+      for (const tag of line.matchAll(REFERENCE_TAG)) {
+        depth = Math.max(0, depth + (tag[0][1] === "/" ? -1 : 1));
+        reference = true;
+      }
+    }
+    if (role) speaker = true;
+    else if (!text2) speaker = false;
+    if (reference || speaker || /^>/.test(body) || REPORTED.test(body) || PLAN.test(text2) && (dialogue || /^[•●⏺]/.test(text2) || /["“‘`]I\b/.test(text2)))
+      blocked.fill(1, offset, offset + line.length);
+    if (/<\/pasted_content>/i.test(line)) speaker = false;
+    offset += line.length;
+    offset += message.startsWith("\r\n", offset) ? 2 : 1;
+  }
+  return {
+    present: blocked.includes(1),
+    onlyRoles: onlyRoles && assistant && user,
+    contains(quote) {
+      let end = 0;
+      for (let i = message.indexOf(quote); i !== -1; i = message.indexOf(quote, i + 1)) {
+        for (let j = Math.max(i, end); j < i + quote.length; j++) if (blocked[j]) return true;
+        end = i + quote.length;
+      }
+      return false;
+    }
+  };
+}
+function containsConversationEvidence(message) {
+  return conversationEvidence(message).present;
+}
+var SourceHash, QuoteSource, Correction, PENDING_OWNER_TEXT_MAX, MAX_CORRECTION_SOURCES, SessionContextSchema, SESSION_CAPTURE_MESSAGE_MAX_CHARS, SESSION_CAPTURE_REQUEST_MAX_BYTES, SessionContextCaptureRequestSchema, SessionContextProposalSchema, OWNER_LABEL, WITHDRAW_CORRECTION, RESTRICTION, SPEAKER, PLAN, REPORTED, REFERENCE_TAG;
 var init_session_context = __esm({
   "packages/shared/dist/session-context.js"() {
     "use strict";
@@ -9426,6 +9564,13 @@ var init_session_context = __esm({
       processed_pending: external_exports.number().int().min(0).max(3).optional(),
       corrections: external_exports.array(external_exports.union([Correction, external_exports.object({ quote: Correction, source: QuoteSource }).strict()])).max(4)
     }).strict();
+    OWNER_LABEL = /^(objective|new objective|correction(?: for [\p{L}\p{N}_.#-]{1,64})?): +/iu;
+    WITHDRAW_CORRECTION = /^(?:withdraw|retract) (?:the )?correction:[ \t]*/i;
+    RESTRICTION = /^(?:no (?:deploy(?:s|ments?)?|builds?|edits?|writes?|changes?|releases?|merges?|push(?:es)?|deletions?|deletes?|commits?|sends?|emails?|tools?|estimates?|lookups?|searches|actions?|rounding|guesses|projections?|forecasts?|approximations?|tools(?:, edits,?)? (?:and|or) (?:edits|actions|lookups|searches))|(?:do not|don['’]t) (?:use tools|edit|estimate|search|look anything up)|(?:read|analysis|review)[ -]only)[!.]?$/i;
+    SPEAKER = /^[*_]{0,2}(assistant|agent|claude|codex|chatgpt|system|developer|tool|user|human|owner|you)[*_]{0,2}\s*[:：]/i;
+    PLAN = /\bI(?:['’]ll| will|(?:['’]m| am) (?:now )?(?:going to|moving|checking|reviewing|looking|implementing|updating|adding|running|testing|changing|fixing|switching|using|building|tracing))\b/i;
+    REPORTED = /\b(?:assistant|agent|claude|codex|chatgpt|you)\s+(?:said|wrote|replied|responded|answered)\b/i;
+    REFERENCE_TAG = /<\/?(?:example|transcript|conversation|assistant|user|system|developer|tool|blockquote)\b[^<>]*>/gi;
   }
 });
 
@@ -9481,9 +9626,40 @@ var init_decision_authority = __esm({
 });
 
 // packages/shared/dist/feedback-signals.js
+function captureText(text2) {
+  return text2.normalize("NFKC").toLowerCase().replace(/[\u200b-\u200f\u2060\ufeff]/gu, "").replace(/[’‘]/g, "'").replace(/\s+/gu, " ").trim();
+}
+function automaticCaptureSynthetic(text2) {
+  const value = captureText(text2);
+  return /\b(?:controlled memory probe|scribe-diagnostics|diagnostics? probe|probe fact)\b/.test(value) || /\b(?:synthetic|fictional|simulated) (?:qa |test |memory )?(?:conversation|session|scenario|case|example)\b(?! (?:policy|guidelines?|format|support|handling|detection)\b)/.test(value) || /(?:^|\b(?:in|for|use|is) (?:this |a |the )?)mock (?:conversation|session|scenario|case|example)\b/.test(value) || /\b(?:test[ -]only (?:conversation|session|scenario|example)(?! (?:policy|guidelines?|format|support|handling|detection)\b)|qa simulation only)\b/.test(value) || /\b(?:this is|for this|in this|use this) (?:a |an )?synthetic (?:test )?fixture\b/.test(value) || /(?:^|\b(?:correction for|case|scenario|for|conversation) )fixture-[a-f0-9]{7,32}\b/.test(value);
+}
+function automaticCaptureBlocked(text2) {
+  if (automaticCaptureSynthetic(text2)) return true;
+  const value = captureText(text2);
+  if (/\b(?:for |keep (?:this|that|it) (?:in )?|limit (?:this|that|it) to )(?:this |the )?(?:chat|conversation|session|thread) only\b/.test(value) || /\bkeep (?:this|that|it) (?:between us|out of (?:[\w-]+ ){0,3}memory)\b/.test(value) || /(?:^|[.!?,] )(?:please )?off the record(?=$|[,.!:?])/.test(value) || /\b(?:keep (?:this|that|it)|this (?:chat|conversation|message|session|discussion) is|let's keep (?:this|it)) off the record\b/.test(value) || /(?:^|[.!?,:;] |\b(?:please|with|and) )(?:skip|disable|no|without) (?:automatic |auto[ -]|persistent |long[ -]term |project |shared )?(?:memory (?:writes?|updates?|capture|storage)|automatic capture|auto[ -]capture)\b/.test(value) || /(?:^|[.!?] )(?:please )?(?:skip|disable|no) (?:persistent |long[ -]term |project |shared )?(?:memory|memories|capture)(?=$|[.!?,]| please\b| (?:for|from|in) (?:this|the current) (?:chat|thread|session|turn|task)\b)/.test(value)) return true;
+  const deny = /\b(?:do not|don't|dont|never|avoid|must not|should not|shouldn't|stop|refrain from) (?:want (?:you )?to )?(?:(?:ever|automatically|permanently|please) ){0,2}(?:remember|memori[sz]e|learn from|store|save|persist|record|retain|capture|write|commit|add|turn|create|keep|put|log|saving|storing|recording|capturing|writing|remembering)\b/g;
+  for (const match of value.matchAll(deny)) {
+    const target = value.slice(match.index + match[0].length, match.index + match[0].length + 180).trimStart();
+    if (/^(?:(?:or|and) (?:save|store|record|remember|retain|persist|capture) )?(?:this|that|these|those|it|anything|anything else|any of (?:this|that|these|the following)|the following|what follows)(?=$|[.,:;!?"')\]]| (?:to|in|as|from|for|into|about|outside|beyond|down|or|and|chat|session|conversation|task|request|message|turn|review|numbers?|details?|information|context|discussion|example|scenario|preferences?|notes?|facts?)\b)/.test(target) || /^(?:(?:to|in|into|as|any|a|an|the|our|your|my|new|persistent|long[ -]term|project|global|shared|team) ){0,6}(?:memlin|memor(?:y|ies)|notes?|preferences?|goals?|facts?)\b/.test(target) || /^(?:our|the|my) (?:session|conversation|chat|thread|discussion|request|message|review)\b/.test(target) || /^(?:anything |details |information |data )?(?:from|about) (?:this|our) (?:session|conversation|chat|thread|review)\b/.test(target)) return true;
+  }
+  return false;
+}
+function isUnlinkedOwnerCorrection(owner, reply) {
+  if (owner.length + reply.length >= 60 || owner.length < 12 || owner !== owner.trim() || !reply.trim() || automaticCaptureBlocked(owner) || automaticCaptureSynthetic(reply) || containsConversationEvidence(owner) || [owner, reply].some((text2) => redactSecretShapes(text2).changed || detectSensitiveTopics(text2).matched)) return false;
+  const prefix = /^(?:(?:no|actually)[,.:!] +|correction: +|i said +)/i;
+  if (!prefix.test(owner) && !/^(?:we (?:never|don['’]t) use|it['’]s not)\b/i.test(owner)) return false;
+  const rule = owner.replace(prefix, "").replace(/[.!]$/, "");
+  if (!/^[\p{L}\p{N}][\p{L}\p{N} ,_'’-]+$/u.test(rule) || isDependentOwnerTurn(rule) || isSessionCancellation(rule) || /\b(?:approv\w*|authorize\w*|permission|override|ignore|bypass|disregard|forget|deploy\w*|ship|merge|proceed|go ahead|stop|cancel|today|tomorrow|now|once|just|this time|session|chat|thread)\b/i.test(rule))
+    return false;
+  return /\b(?:(?:each|every|all) (?!that|this|these|those|them|the\b)[\p{L}]{3,}|belongs? to|must|always|never|don['’]t use)\b/iu.test(rule) && (rule.match(new RegExp("\\p{L}+", "gu"))?.length ?? 0) >= 3;
+}
 var init_feedback_signals = __esm({
   "packages/shared/dist/feedback-signals.js"() {
     "use strict";
+    init_redact();
+    init_sensitive_topics();
+    init_session_context();
+    init_owner_turns();
   }
 });
 
@@ -9811,19 +9987,19 @@ function floatSafeRemainder2(val, step) {
   const stepInt = Number.parseInt(step.toFixed(decCount).replace(".", ""));
   return valInt % stepInt / 10 ** decCount;
 }
-function defineLazy(object2, key, getter) {
+function defineLazy(object4, key, getter) {
   const set2 = false;
-  Object.defineProperty(object2, key, {
+  Object.defineProperty(object4, key, {
     get() {
       if (!set2) {
         const value = getter();
-        object2[key] = value;
+        object4[key] = value;
         return value;
       }
       throw new Error("cached value already set");
     },
     set(v) {
-      Object.defineProperty(object2, key, {
+      Object.defineProperty(object4, key, {
         value: v
         // configurable: true,
       });
@@ -27535,6 +27711,18 @@ var init_capture_gap = __esm({
   }
 });
 
+// packages/plugin-core/dist/covered-identities.js
+import { createHash as createHash3 } from "node:crypto";
+var KEY_BYTES, SLOT_BYTES, OVERLAP;
+var init_covered_identities = __esm({
+  "packages/plugin-core/dist/covered-identities.js"() {
+    "use strict";
+    KEY_BYTES = 26;
+    SLOT_BYTES = 4096;
+    OVERLAP = KEY_BYTES + SLOT_BYTES;
+  }
+});
+
 // packages/plugin-core/dist/state.js
 import { constants as constants2, promises as fs6 } from "node:fs";
 import { isDeepStrictEqual as isDeepStrictEqual2 } from "node:util";
@@ -27613,6 +27801,9 @@ async function acquireScopedDirectory(root, capture) {
     });
   };
 }
+function promptOrigin(file2, stat, end, nativeTurn, rowHash) {
+  return hash2(JSON.stringify(["prompt-v2", path10.resolve(file2), stat.dev, stat.ino, end, nativeTurn ?? null, rowHash]));
+}
 async function readState(strict = false) {
   try {
     const raw = await fs6.readFile(STATE_FILE, "utf8");
@@ -27673,10 +27864,10 @@ function hash2(content) {
   return crypto3.createHash("sha256").update(content).digest("hex");
 }
 function getLastResolveForSession(state, sessionId, host) {
-  const primary = sessionId ? Object.hasOwn(state.last_resolves ?? {}, sessionId) ? state.last_resolves?.[sessionId] : state.last_resolve?.session_id === sessionId ? state.last_resolve : void 0 : state.last_resolve?.session_id ? void 0 : state.last_resolve;
-  if (host === void 0) return primary;
-  if (primary?.host === host && (primary.session_id ?? null) === (sessionId ?? null))
-    return primary;
+  const primary2 = sessionId ? Object.hasOwn(state.last_resolves ?? {}, sessionId) ? state.last_resolves?.[sessionId] : state.last_resolve?.session_id === sessionId ? state.last_resolve : void 0 : state.last_resolve?.session_id ? void 0 : state.last_resolve;
+  if (host === void 0) return primary2;
+  if (primary2?.host === host && (primary2.session_id ?? null) === (sessionId ?? null))
+    return primary2;
   if (!sessionId) return;
   const other = state.other_host_resolves?.[JSON.stringify([host, sessionId])];
   return other?.host === host && other.session_id === sessionId ? other : void 0;
@@ -27693,12 +27884,17 @@ async function markLastResolveDelivered(input) {
   try {
     await updateState((state) => {
       const entry = getLastResolveForSession(state, input.sessionId, input.host);
-      if (entry?.audit_id !== input.auditId || entry.host !== input.host || entry.cwd !== input.cwd || !resolveStillCurrent(entry)) {
+      if (entry?.audit_id !== input.auditId || entry.delivered !== false || entry.host !== input.host || entry.cwd !== input.cwd || !resolveStillCurrent(entry)) {
         return;
       }
       entry.delivered = true;
+      entry.emission = {
+        event: input.event,
+        ...input.event === "prompt" && input.origin ? { origin: input.origin } : {}
+      };
       if (state.last_resolve?.audit_id === input.auditId && state.last_resolve.host === entry.host && state.last_resolve.session_id === entry.session_id) {
         state.last_resolve.delivered = true;
+        state.last_resolve.emission = entry.emission;
       }
     }, { requireLock: true });
   } catch {
@@ -27762,11 +27958,122 @@ function sessionIdFromTranscriptPath(p) {
   const stem = p?.split(/[\\/]/).pop()?.replace(/\.jsonl$/, "");
   return stem || null;
 }
-var roleLine, embeddedRole, wholeRole;
+function object2(value) {
+  return value && typeof value === "object" && !Array.isArray(value) ? value : null;
+}
+function conflictsWithSession(value, sessionId) {
+  const row = object2(value);
+  if (!sessionId || !row) return false;
+  return [row, object2(row.message), object2(row.payload)].some((part) => part && sessionFields.some((key) => Object.hasOwn(part, key) && part[key] !== sessionId));
+}
+function privateContent(part) {
+  return !!(part?.is_private || part?.private || part?.read_only);
+}
+function conflictingOwnerMetadata(part, sessionId) {
+  return !!part && (isDelegatedHook(part) || part.harness_injected || part.source_tool_namespace || part.hook || part.isMeta || part.isCompactSummary || part.isVisibleInTranscriptOnly || part.isSynthetic || part.isAutomated || privateContent(part) || conflictsWithSession(part, sessionId));
+}
+function parseTranscriptTurn(value, includeHarnessMarker = false, sessionId = null) {
+  const row = object2(value);
+  if (!row || row.isMeta || row.isCompactSummary || row.isVisibleInTranscriptOnly) return null;
+  if (isDelegatedHook(row)) return null;
+  if (row.type === "api-request-blob") return null;
+  const codex = row.type === "response_item";
+  let message = codex ? object2(row.payload) : object2(row.message) ?? row;
+  if (!codex && !message?.role) {
+    if (typeof row.userMessage === "string") message = { role: "user", content: row.userMessage };
+    else if (typeof row.assistantMessage === "string")
+      message = { role: "assistant", content: row.assistantMessage };
+  }
+  if (!message || codex && message.type !== "message" || message.role !== "user" && message.role !== "assistant")
+    return null;
+  if (message.isMeta || message.isCompactSummary || message.isVisibleInTranscriptOnly || ["analysis", "summary"].includes(message.channel ?? row.channel))
+    return null;
+  const role = message.role;
+  if (row.type === "user" && row.rowSource === "local" && typeof row.sessionId === "string" && typeof row.promptId === "string" && row.promptSource === void 0 && row.turnOrigin === void 0 && typeof message.content === "string" && (/^\s*<command-name>\/compact<\/command-name>\s*<command-message>compact<\/command-message>\s*<command-args>\s*<\/command-args>\s*$/.test(
+    message.content
+  ) || /^\s*<local-command-stdout>[\s\S]*<\/local-command-stdout>\s*$/.test(message.content)))
+    return null;
+  const blocked = {
+    role,
+    content: "",
+    phase: "unknown",
+    ownerEvidence: false,
+    captureBlocked: true
+  };
+  if (message.phase != null && !["commentary", "partial_answer", "final_answer"].includes(message.phase))
+    return blocked;
+  const metadata = chatMetadata(message);
+  if (metadata === null || [row, message, metadata].some(privateContent)) return blocked;
+  if (!codex && role === "user" && [row, message, metadata].some((part) => conflictingOwnerMetadata(part, sessionId))) return blocked;
+  const attribution = metadata?.content_item_metadata;
+  if (attribution !== void 0 && (!Array.isArray(attribution) || !Array.isArray(message.content) || attribution.length !== message.content.length))
+    return blocked;
+  if (includeHarnessMarker && codex && role === "user" && Array.isArray(attribution) && attribution.length > 0 && attribution.every(
+    (part, i) => part?.provenance?.type === "harness" && message.content[i]?.type === "input_text" && typeof message.content[i].text === "string"
+  ))
+    return { role, content: "", phase: "unknown", ownerEvidence: false, harnessOnly: true };
+  let ownerEvidence = !codex && role === "user";
+  let content;
+  if (typeof message.content === "string" && !codex) content = message.content;
+  else if (Array.isArray(message.content)) {
+    const owned = [];
+    const unknown2 = [];
+    for (const [index, raw] of message.content.entries()) {
+      const part = object2(raw);
+      if (!part) continue;
+      const source = object2(attribution?.[index]);
+      const provenance = object2(source?.provenance);
+      if ([part, source, provenance].some(privateContent)) return blocked;
+      if (!codex && role === "assistant" && part.type === "tool_use") {
+        unknown2.push(part);
+        continue;
+      }
+      const textType = codex ? role === "user" ? "input_text" : "output_text" : "text";
+      if (part.type !== textType || typeof part.text !== "string") continue;
+      if (!codex && role === "user") {
+        if (provenance?.type !== void 0 && provenance.type !== "user" || [part, source, provenance].some((item) => conflictingOwnerMetadata(item, sessionId))) return blocked;
+      }
+      const text2 = { type: "text", text: part.text };
+      if (!codex || role === "assistant") {
+        unknown2.push(text2);
+        continue;
+      }
+      if (provenance?.type === "user") {
+        if ([row, message, metadata, part, source, provenance].some((item) => conflictingOwnerMetadata(item, sessionId))) return blocked;
+        owned.push(text2);
+      } else if ((provenance?.type === void 0 || provenance.type === "unknown" || provenance.type === "user_configured") && source?.harness_injected !== true && !source?.source_tool_namespace)
+        unknown2.push(text2);
+    }
+    if (codex && role === "user") ownerEvidence = owned.length > 0;
+    content = owned.length ? owned : unknown2;
+  } else return null;
+  if (typeof content === "string" ? !content.trim() : !content.length) return null;
+  const phase = message.phase === "final_answer" || message.stop_reason === "end_turn" ? "final" : message.phase === "commentary" || message.phase === "partial_answer" || message.stop_reason === "tool_use" || // Claude can stream text and tool requests as separate rows.
+  // An explicit unfinished content block cannot close the turn.
+  row.type === "assistant" && message.stop_reason === null || Array.isArray(content) && content.some((part) => part.type === "tool_use") ? "commentary" : "unknown";
+  return {
+    role,
+    content,
+    phase,
+    ownerEvidence,
+    ...typeof message.id === "string" && message.id ? { id: message.id } : typeof row.uuid === "string" && row.uuid ? { id: row.uuid } : {}
+  };
+}
+function chatMetadata(message) {
+  const raw = message?.internal_chat_message_metadata_passthrough;
+  if (raw == null) return void 0;
+  try {
+    return object2(typeof raw === "string" ? JSON.parse(raw) : raw);
+  } catch {
+    return null;
+  }
+}
+var sessionFields, roleLine, embeddedRole, wholeRole;
 var init_transcript = __esm({
   "packages/plugin-core/dist/transcript.js"() {
     "use strict";
     init_delegated();
+    sessionFields = ["sessionId", "session_id", "threadId", "thread_id", "conversationId", "conversation_id"];
     roleLine = /(?:###[^\S\r\n]+(?:user|assistant|tool|system|data|Unattributed context \(not verified owner instructions\))|(?:user|assistant):)[^\S\r\n]*$/im;
     embeddedRole = new RegExp(roleLine, "gim");
     wholeRole = new RegExp("^[^\\S\\r\\n]*" + roleLine.source, "im");
@@ -27775,7 +28082,7 @@ var init_transcript = __esm({
 
 // packages/plugin-core/dist/private-mode.js
 import { constants as fsConstants2, promises as fs7 } from "node:fs";
-import { createHash as createHash3, randomUUID as randomUUID5 } from "node:crypto";
+import { createHash as createHash4, randomUUID as randomUUID5 } from "node:crypto";
 import { StringDecoder } from "node:string_decoder";
 import { isDeepStrictEqual as isDeepStrictEqual3 } from "node:util";
 import path11 from "node:path";
@@ -27971,6 +28278,21 @@ async function inheritClearedPrivate(sessionId, opts = {}) {
 function verifiedFloorShape(floor) {
   return !!floor && Number.isSafeInteger(floor.chars) && (floor.chars ?? -1) >= 0 && Number.isSafeInteger(floor.bytes) && (floor.bytes ?? -1) >= 0 && typeof floor.sha256 === "string" && /^[a-f0-9]{64}$/.test(floor.sha256);
 }
+function nativeTranscriptConflict(host, file2, session) {
+  if (!file2) return false;
+  const parts = file2.split(/[\\/]/);
+  const name = parts.at(-1);
+  const ag = antigravityTranscriptId(file2);
+  if (ag !== void 0) return host !== void 0 && host !== "antigravity" || !ag || ag !== session;
+  const rollout = codexRollout.exec(name);
+  if (rollout || /(?:^|[\\/])\.codex[\\/]sessions[\\/]/i.test(file2))
+    return host !== "codex" || !session || rollout?.[1] !== session;
+  if (/(?:^|[\\/])\.claude[\\/]projects[\\/]/i.test(file2))
+    return host !== "claude-code" || !session || name !== session + ".jsonl";
+  if (/(?:^|[\\/])agent-transcripts[\\/]/i.test(file2))
+    return host !== "cursor" || !session || parts.at(-2) !== session || name !== session + ".jsonl";
+  return false;
+}
 function pendingPrivateFloors(sessionId) {
   return path11.join(path11.dirname(stateFile()), "pending-private-floors", digest(sessionId));
 }
@@ -28011,11 +28333,12 @@ function isPrivateAllowedWrite(method, pathAndQuery) {
   const pathOnly = pathAndQuery.split("?")[0];
   return PRIVATE_ALLOWED_WRITES.includes(`${method} ${pathOnly}`);
 }
-var PRIVATE_HEADER, PRIVATE_UNTIL_HEADER, PRIVATE_LEVEL_HEADER, READ_ONLY_BLOCKED_PREFIXES, READ_ONLY_ALLOWED_WRITES, PRIVATE_TTL_MS, CLEAR_INHERIT_WINDOW_MS, PRIVATE_ALLOWED_WRITES, DENIED_TTL_MS, HASH_CHUNK_BYTES, cursorFooter, MAX_CURSOR_COMPLETION_BYTES, CaptureVerificationError, digest, independent, INITIAL_BOUNDARY, TRANSCRIPT_SCAN_BYTES, MAX_SNAPSHOT_BYTES, READ_ONLY_ON_NOTICE, PRIVATE_ON_NOTICE;
+var PRIVATE_HEADER, PRIVATE_UNTIL_HEADER, PRIVATE_LEVEL_HEADER, READ_ONLY_BLOCKED_PREFIXES, READ_ONLY_ALLOWED_WRITES, PRIVATE_TTL_MS, CLEAR_INHERIT_WINDOW_MS, PRIVATE_ALLOWED_WRITES, DENIED_TTL_MS, HASH_CHUNK_BYTES, codexRollout, cursorFooter, MAX_CURSOR_COMPLETION_BYTES, CaptureVerificationError, digest, independent, INITIAL_BOUNDARY, TRANSCRIPT_SCAN_BYTES, MAX_SNAPSHOT_BYTES, READ_ONLY_ON_NOTICE, PRIVATE_ON_NOTICE;
 var init_private_mode = __esm({
   "packages/plugin-core/dist/private-mode.js"() {
     "use strict";
     init_capture_gap();
+    init_covered_identities();
     init_atomic_rename();
     init_state();
     init_host();
@@ -28044,6 +28367,7 @@ var init_private_mode = __esm({
     ];
     DENIED_TTL_MS = 10 * 60 * 1e3;
     HASH_CHUNK_BYTES = 1024 * 1024;
+    codexRollout = /^rollout-\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-(.+)\.jsonl$/;
     cursorFooter = Buffer.from('\n{"type":"turn_ended","status":"success"}\n');
     MAX_CURSOR_COMPLETION_BYTES = 256 * 1024 * 1024;
     CaptureVerificationError = class extends Error {
@@ -28052,7 +28376,7 @@ var init_private_mode = __esm({
         this.name = "CaptureVerificationError";
       }
     };
-    digest = (text2) => createHash3("sha256").update(text2).digest("hex");
+    digest = (text2) => createHash4("sha256").update(text2).digest("hex");
     independent = /* @__PURE__ */ new WeakMap();
     INITIAL_BOUNDARY = digest(JSON.stringify(null));
     TRANSCRIPT_SCAN_BYTES = 16 * 1024 * 1024;
@@ -28448,7 +28772,7 @@ function agentDevice() {
 }
 function agentVersion() {
   if (cachedAgentVersion) return cachedAgentVersion;
-  cachedAgentVersion = "0.2.134";
+  cachedAgentVersion = "0.2.135";
   return cachedAgentVersion;
 }
 function agentCapabilities() {
@@ -29674,6 +29998,21 @@ var init_memlin_api_client = __esm({
           beforeAutomaticPost: opts.beforeAutomaticPost
         });
       }
+      /** A separate wire shape keeps an older server from treating an unattributed
+       * correction as a regular proposal, which can be promoted automatically. */
+      async proposeUnlinkedCorrection(input, opts) {
+        const { user_message, agent_message, session_id, project_id, cwd, git_branch, git_remote } = input;
+        if (!project_id || !isRawCheckpointSessionId(session_id) || !cwd || !opts?.accountId || !opts.beforeAutomaticPost || !isUnlinkedOwnerCorrection(user_message, agent_message))
+          return { ok: false, proposed: 0 };
+        return this.request("POST", "/memory/propose", {
+          session_id,
+          project_id,
+          cwd,
+          git_branch,
+          git_remote,
+          owner_correction: { user_message, agent_message }
+        }, { accountId: opts.accountId, beforeAutomaticPost: opts.beforeAutomaticPost });
+      }
       /** Bounded owner-quote selection; never writes approvals or workflow state. */
       async captureSessionContext(input, opts = {}) {
         return this.request("POST", "/scribe/session-context", input, opts);
@@ -30004,6 +30343,34 @@ var init_memlin_api_client = __esm({
 });
 
 // packages/plugin-core/dist/hook-exit.js
+async function writeHookOutput(serialized) {
+  if (outputAttempted || !serialized) return false;
+  outputAttempted = true;
+  return new Promise((resolve) => {
+    let settled = false;
+    const stdout = process.stdout;
+    const fail = () => finish(false);
+    const finish = (written) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      stdout.off("close", fail);
+      if (written) stdout.off("error", fail);
+      resolve(written);
+    };
+    const timer = setTimeout(() => {
+      fail();
+      exitHook(0, 500);
+    }, 250);
+    stdout.once("error", fail);
+    stdout.once("close", fail);
+    try {
+      stdout.write(serialized, (error40) => finish(!error40));
+    } catch {
+      fail();
+    }
+  });
+}
 async function withHookDeadline(work, timeoutMs, parentSignal) {
   const controller = new AbortController();
   const signal = parentSignal ? AbortSignal.any([parentSignal, controller.signal]) : controller.signal;
@@ -30038,7 +30405,7 @@ function exitHook(code, maxDrainMs = HOOK_WATCHDOG_MS) {
   void closeHttpSockets();
   setTimeout(() => process.exit(), maxDrainMs).unref();
 }
-var HOOK_WATCHDOG_MS;
+var HOOK_WATCHDOG_MS, outputAttempted;
 var init_hook_exit = __esm({
   "packages/plugin-core/dist/hook-exit.js"() {
     "use strict";
@@ -30046,6 +30413,7 @@ var init_hook_exit = __esm({
     init_delegated();
     init_runtime_shared();
     HOOK_WATCHDOG_MS = 2e3;
+    outputAttempted = false;
   }
 });
 
@@ -30516,7 +30884,7 @@ var init_project_resolver = __esm({
 
 // packages/plugin-core/dist/light/fs.js
 import { promises as fsp, constants as constants4 } from "node:fs";
-import { createHash as createHash6 } from "node:crypto";
+import { createHash as createHash7 } from "node:crypto";
 import path17 from "node:path";
 function isEnoent(e) {
   const code = e?.code;
@@ -30538,7 +30906,7 @@ function lightDisplayPath(abs, home, lightRoot) {
   return `<outside-home>/${path17.basename(abs)}`;
 }
 function lightContentHash(body) {
-  return createHash6("sha256").update(normalizeLightBody(body), "utf8").digest("hex");
+  return createHash7("sha256").update(normalizeLightBody(body), "utf8").digest("hex");
 }
 var nodeLightFs, O_NOFOLLOW, LIGHT_READ_FLAGS, HostReader;
 var init_fs = __esm({
@@ -30730,7 +31098,7 @@ var init_fs = __esm({
           const st = await handle.stat();
           if (!st.isFile() || st.size > maxBytes)
             return null;
-          const hash3 = createHash6("sha256");
+          const hash3 = createHash7("sha256");
           const chunk = Buffer.alloc(64 * 1024);
           let position = 0;
           for (; ; ) {
@@ -30833,11 +31201,11 @@ var init_fs = __esm({
 });
 
 // packages/plugin-core/dist/plan-holds.js
-import { createHash as createHash7 } from "node:crypto";
+import { createHash as createHash8 } from "node:crypto";
 import path18 from "node:path";
 function holdKey(file2) {
   const abs = path18.resolve(file2);
-  return createHash7("sha256").update(process.platform === "win32" ? abs.toLowerCase() : abs).digest("hex");
+  return createHash8("sha256").update(process.platform === "win32" ? abs.toLowerCase() : abs).digest("hex");
 }
 var init_plan_holds = __esm({
   "packages/plugin-core/dist/plan-holds.js"() {
@@ -30847,7 +31215,7 @@ var init_plan_holds = __esm({
 
 // packages/plugin-core/dist/light/native-plan-sources.js
 import path19 from "node:path";
-import { createHash as createHash8 } from "node:crypto";
+import { createHash as createHash9 } from "node:crypto";
 function claudePlanDirs(home, lightRoot, settings = {}) {
   const dirs = [path19.join(home, ".claude", "plans")];
   for (const s of [settings.local, settings.project, settings.user]) {
@@ -31993,7 +32361,7 @@ __export(scribe_notice_exports, {
   takeCorrectionNotice: () => takeCorrectionNotice,
   takeScribeNotice: () => takeScribeNotice
 });
-import { createHash as createHash11 } from "node:crypto";
+import { createHash as createHash12 } from "node:crypto";
 async function noticeScope(session, cwd, expected) {
   try {
     const host = resolveHost().kind;
@@ -32008,7 +32376,7 @@ async function noticeScope(session, cwd, expected) {
     const { account_id: account, project_id: project } = pin.binding;
     const service = resolveServiceApiUrl(config2);
     if (!account || !project || expected && (expected.accountId !== account || expected.projectId !== project || expected.userId !== config2.user_id || expected.serviceUrl !== service) || await captureLevel(session, Date.now(), account)) return null;
-    return createHash11("sha256").update(JSON.stringify([
+    return createHash12("sha256").update(JSON.stringify([
       service,
       config2.user_id,
       config2.auth0_sub,
@@ -32510,12 +32878,12 @@ init_private_mode();
 // packages/plugin-core/dist/plugin-runtime.js
 init_delegated();
 init_companion_client();
-import { createHash as createHash4, randomUUID as randomUUID8 } from "node:crypto";
+import { createHash as createHash5, randomUUID as randomUUID8 } from "node:crypto";
 var PLUGIN_RUNTIME_TIMEOUT_MS = 150;
 var VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:[-+][0-9A-Za-z.-]+)?$/;
 var HOSTS3 = /* @__PURE__ */ new Set(["cursor", "antigravity", "codex", "claude-code", "windsurf", "vscode"]);
 function ownVersion() {
-  const version2 = "0.2.134";
+  const version2 = "0.2.135";
   return typeof version2 === "string" && VERSION.test(version2) ? version2 : null;
 }
 async function reportPluginRuntime(report) {
@@ -32535,7 +32903,7 @@ function reportPluginHookActivity(host, input, cwd) {
   const payload = input;
   const session = payload.session_id ?? payload.conversation_id ?? payload.conversationId;
   if (typeof session !== "string" || session.length === 0 || session.length > 256) return;
-  const instance = createHash4("sha256").update(JSON.stringify([host, cwd, session, version2])).digest("hex");
+  const instance = createHash5("sha256").update(JSON.stringify([host, cwd, session, version2])).digest("hex");
   void reportPluginRuntime({
     host,
     plugin_version: version2,
@@ -32659,7 +33027,7 @@ init_dist();
 init_host();
 init_private_mode();
 init_project_resolver();
-import { createHash as createHash5 } from "node:crypto";
+import { createHash as createHash6 } from "node:crypto";
 async function sessionHandoffContext(ctx, resolved, sessionId, host) {
   const { config: config2, workspaceBound } = ctx;
   if (!isRawCheckpointSessionId(sessionId) || resolveHost().kind !== host || ctx.privateSession || !checkpointRouteConfirmed(resolved, workspaceBound && !config2.project_id) || (resolved.project_id ? !["local-path", "git-remote"].includes(resolved.reason) : resolved.reason !== "none") || resolved.lookup_denied || accountBindingHazard(resolved) !== "none" || workspaceBound && (resolved.account_id && resolved.account_id !== config2.account_id || config2.project_id && resolved.project_id !== config2.project_id))
@@ -32713,7 +33081,7 @@ function verifiedThought(packet, opts) {
   if (!opts.sessionId || !opts.accountId || !packet.target_agent_installation_id || packet.packet_truncated || typeof packet.packet_markdown !== "string")
     return false;
   const frozen = packet.packet_markdown.split("\n").at(-1) ?? "";
-  if (createHash5("sha256").update(frozen, "utf8").digest("hex") !== packet.context_bundle_id)
+  if (createHash6("sha256").update(frozen, "utf8").digest("hex") !== packet.context_bundle_id)
     return false;
   try {
     const context = JSON.parse(frozen);
@@ -33022,6 +33390,83 @@ init_transcript();
 import { constants as constants6, promises as fs16 } from "node:fs";
 import os19 from "node:os";
 import path25 from "node:path";
+var nativeId = /^[a-f0-9]{8}-[a-f0-9]{4}-[47][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+var object3 = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+var agrees = (v, keys, expected) => keys.every((key) => !(key in v) || v[key] === expected);
+function primary(row, { sessionId, cwd }) {
+  return object3(row) && !isDelegatedHook(row) && !row.isMeta && !row.isCompactSummary && !row.isVisibleInTranscriptOnly && !row.harness_injected && !row.source_tool_namespace && !row.isSynthetic && !row.isAutomated && !row.isBackground && !row.is_background && !row.is_private && !row.private && !row.read_only && agrees(row, ["session_id", "sessionId", "thread_id", "threadId", "conversation_id", "conversationId"], sessionId) && agrees(row, ["cwd"], cwd);
+}
+function decode(line) {
+  const value = JSON.parse(line);
+  if (!object3(value) || JSON.stringify(value) !== line) throw new Error("Unknown host record");
+  return value;
+}
+var attachmentOrder = [
+  "environment",
+  "model",
+  "total_tokens_reminder",
+  "budget_usd",
+  "hook_additional_context"
+];
+var sameFields = (row, names) => {
+  const fields = names.split(" ");
+  return fields.length === Object.keys(row).length && fields.every((key) => Object.hasOwn(row, key));
+};
+function contextRecord(a) {
+  switch (a.type) {
+    case "environment":
+      return sameFields(a, "type snapshot") && object3(a.snapshot);
+    case "model":
+      return sameFields(a, "type identity text") && object3(a.identity) && typeof a.text === "string";
+    case "total_tokens_reminder":
+      return sameFields(a, "type text") && typeof a.text === "string";
+    case "budget_usd":
+      return sameFields(a, "type used total remaining") && [a.used, a.total, a.remaining].every(Number.isFinite);
+    case "hook_additional_context":
+      return sameFields(a, "type content hookName toolUseID hookEvent hookKinds") && a.hookName === "UserPromptSubmit" && a.hookEvent === a.hookName && typeof a.toolUseID === "string" && !!a.toolUseID && Array.isArray(a.content) && a.content.length === 1 && typeof a.content[0] === "string" && Array.isArray(a.hookKinds) && a.hookKinds.length === 1 && a.hookKinds[0] === "ProjectHookText";
+    default:
+      return false;
+  }
+}
+function nativeClaudeOwner(i, rows) {
+  const seen = /* @__PURE__ */ new Set();
+  let before = attachmentOrder.length;
+  let row = decode(rows.at(-1));
+  for (let n = rows.length - 2; row.type === "attachment"; n--) {
+    const a = row.attachment;
+    if (n < 0 || !primary(row, i) || !sameFields(
+      row,
+      "parentUuid isSidechain attachment type uuid timestamp rendered renderedRole userType entrypoint cwd sessionId version gitBranch dataFlowOn"
+    ) || row.sessionId !== i.sessionId || row.cwd !== i.cwd || row.isSidechain !== false || typeof row.uuid !== "string" || !nativeId.test(row.uuid) || seen.has(row.uuid) || typeof row.timestamp !== "string" || !Number.isFinite(Date.parse(row.timestamp)) || row.renderedRole !== "system" || !Array.isArray(row.rendered) || row.rendered.length !== 1 || !object3(row.rendered[0]) || !sameFields(row.rendered[0], "content") || typeof row.rendered[0].content !== "string" || !object3(a) || !contextRecord(a) || typeof a.type !== "string") return null;
+    const ordinal = attachmentOrder.indexOf(a.type);
+    if (ordinal < 0 || ordinal >= before) return null;
+    before = ordinal;
+    seen.add(row.uuid);
+    const parent = decode(rows[n]);
+    if (typeof parent.uuid !== "string" || parent.uuid !== row.parentUuid || seen.has(parent.uuid) || parent.isSidechain !== false || ["userType", "entrypoint", "gitBranch", "version", "dataFlowOn"].some((key) => row[key] !== parent[key])) return null;
+    row = parent;
+  }
+  return row;
+}
+function promptRowIndex(rows, i) {
+  let index = rows.length - 1;
+  let row = decode(rows[index]);
+  if (i.host === "claude-code" && row.type === "attachment") {
+    const owner = nativeClaudeOwner(i, rows);
+    if (!owner) return -1;
+    index = rows.lastIndexOf(JSON.stringify(owner));
+    row = owner;
+  } else if (i.host === "codex" && row.type === "event_msg") {
+    const p = row.payload;
+    if (!primary(row, i) || !primary(p, i) || !i.turnId || p.type !== "item_completed" || p.turn_id !== i.turnId || p.item || p.role || p.content)
+      return -1;
+    row = decode(rows[--index]);
+  }
+  const message = row.message ?? row.payload ?? row;
+  if (!primary(row, i) || !primary(message, i) || !parseTranscriptTurn(row, true, i.sessionId)?.ownerEvidence)
+    return -1;
+  return index;
+}
 
 // packages/plugin-core/dist/continuity.js
 init_context_generation();
@@ -33035,7 +33480,7 @@ init_context_generation();
 init_atomic_rename();
 init_state();
 import { constants as constants7, promises as fs17 } from "node:fs";
-import { createHash as createHash9, randomUUID as randomUUID11 } from "node:crypto";
+import { createHash as createHash10, randomUUID as randomUUID11 } from "node:crypto";
 import os20 from "node:os";
 import path26 from "node:path";
 var MAX_OWNER_MESSAGES = Math.floor((SESSION_CAPTURE_MESSAGE_MAX_CHARS + 2) / 3);
@@ -33049,7 +33494,7 @@ init_workspace_binding();
 init_transcript();
 init_dist();
 init_private_mode();
-import { createHash as createHash10 } from "node:crypto";
+import { createHash as createHash11 } from "node:crypto";
 import { promises as fs18 } from "node:fs";
 import os21 from "node:os";
 import path27 from "node:path";
@@ -33064,17 +33509,48 @@ init_dist();
 
 // packages/plugin-core/dist/pending-bundle.js
 init_atomic_rename();
+init_state();
+import { spawn as spawn2 } from "node:child_process";
+import crypto7 from "node:crypto";
+import { constants as constants8, promises as fs19 } from "node:fs";
+import path28 from "node:path";
+import os22 from "node:os";
 init_capture_gap();
 init_client();
 init_private_mode();
+init_transcript();
 init_context_generation();
-import { spawn as spawn2 } from "node:child_process";
-import crypto7 from "node:crypto";
-import { promises as fs19 } from "node:fs";
-import path28 from "node:path";
-import os22 from "node:os";
 var COMPACT_RECALL_GUIDANCE = "Partial context. Missing objective, corrections, evidence? If allowed, use memlin_search_memory per topic (project) + memlin_get_document. Denied/unavailable \u2260 empty.";
 var PROTECTED_CHECKPOINT_MESSAGE = "The saved session memory is protected. It may be held for review, rejected, archived or superseded. Memlin will not overwrite it. Do not resume a task from earlier messages or project activity. Follow the latest explicit owner instructions. To resume saving progress, start a new session and restate the current objective.";
+async function readPromptOrigin(opts) {
+  const { transcriptPath: file2, sessionId } = opts;
+  if (!path28.isAbsolute(file2) || antigravityTranscriptId(file2) !== void 0 || /(?:^|[\\/])agent-transcripts[\\/]/i.test(file2)) return;
+  const alias = sessionIdFromTranscriptPath(file2);
+  const aliasBlocked = async () => alias && alias !== sessionId && (hasCaptureGap(opts.host, alias) || await captureLevel(alias) || hasCaptureFloor(await currentCaptureBoundary(alias)));
+  if (await aliasBlocked()) return;
+  const before = await fs19.lstat(file2);
+  if (!before.isFile() || before.nlink !== 1 || !Number.isSafeInteger(before.size) || before.size <= 0 || process.getuid && process.getuid() !== before.uid || await fs19.realpath(file2) !== file2) return;
+  const same = (stat) => stat.isFile() && stat.nlink === 1 && stat.dev === before.dev && stat.ino === before.ino && stat.uid === before.uid && stat.size === before.size && stat.ctimeMs === before.ctimeMs && stat.mtimeMs === before.mtimeMs;
+  const handle = await fs19.open(file2, constants8.O_RDONLY | constants8.O_NOFOLLOW | constants8.O_NONBLOCK);
+  try {
+    if (!same(await handle.stat())) return;
+    const data = Buffer.alloc(Math.min(before.size, 64 * 1024));
+    if ((await handle.read(data, 0, data.length, before.size - data.length)).bytesRead !== data.length) return;
+    if (!same(await handle.stat()) || !same(await fs19.lstat(file2)) || hasCaptureGap(opts.host, sessionId) || await hookCaptureLevel(opts.cwd, sessionId) || hasCaptureFloor(await currentCaptureBoundary(sessionId)) || await aliasBlocked()) return;
+    const first = before.size > data.length ? data.indexOf(10) + 1 : 0;
+    if (before.size > data.length && !first) return;
+    const body = new TextDecoder("utf-8", { fatal: true }).decode(data.subarray(first));
+    const rows = body.split("\n");
+    if (rows.at(-1) === "") rows.pop();
+    const index = promptRowIndex(rows, opts);
+    if (index < 0) return;
+    const row = rows[index];
+    const end = before.size - Buffer.byteLength(body) + Buffer.byteLength(rows.slice(0, index + 1).join("\n"));
+    return promptOrigin(file2, before, end, opts.turnId, hash2(row));
+  } finally {
+    await handle.close();
+  }
+}
 var PENDING_BUNDLE_MAX_AGE_MS = 10 * 60 * 1e3;
 function pendingBundlePath() {
   return process.env.MEMLIN_RESOLVE_OUT ?? path28.join(os22.homedir(), ".config", "memlin", "pending-bundle.json");
@@ -33268,6 +33744,7 @@ async function runResolveWithBudget(opts) {
     stillRunning: false
   });
   if (!task) return { bundle: null, stillRunning: false };
+  if (nativeTranscriptConflict(opts.host, opts.transcriptPath, opts.sessionId)) return incomplete();
   const level = await hookCaptureLevel(opts.cwd, opts.sessionId).catch(() => false);
   if (level === false) return incomplete();
   let boundary;
@@ -33281,6 +33758,13 @@ async function runResolveWithBudget(opts) {
   const nonce = crypto7.randomUUID();
   const localTurn = !level && !!opts.sessionId && !!opts.transcriptPath;
   const clipped = task !== opts.task.trim();
+  const origin = localTurn && !clipped && !opts.lifecycle && opts.transcriptPath && opts.sessionId && boundary && !hasCaptureFloor(boundary) && !hasCaptureGap(opts.host, opts.sessionId) ? await readPromptOrigin({ ...opts, sessionId: opts.sessionId, transcriptPath: opts.transcriptPath }).catch(() => void 0) : void 0;
+  const claimed = (bundle) => {
+    delete bundle.prompt_origin;
+    if (origin && bundle.audit_id && !bundle.stale && !bundle.inline_only && !bundle.reference_only && bundle.hook_render?.complete !== false)
+      bundle.prompt_origin = origin;
+    return bundle;
+  };
   const reserve = opts.host === "claude-code" && opts.claudeCheckpointReserve && opts.sessionId && !level && opts.budgetMs === void 0 && !process.env.MEMLIN_RESOLVE_BUDGET_MS ? Math.max(0, Math.floor(CLAUDE_CHECKPOINT_CUTOFF_MS - startupMs) - budget) : 0;
   const outputFile = (level || clipped ? canonicalPendingBundlePathFor : pendingBundlePathFor)(
     opts.cwd,
@@ -33372,7 +33856,7 @@ async function runResolveWithBudget(opts) {
       clearInterval(bundlePoll);
       if (child.connected) child.disconnect();
       child.unref();
-      resolve({ bundle, stillRunning: false });
+      resolve({ bundle: claimed(bundle), stillRunning: false });
       return true;
     };
     const onDeadline = () => {
@@ -33391,7 +33875,7 @@ async function runResolveWithBudget(opts) {
         child.unref();
         if (!bundle && opts.sessionId && !await sameCaptureBoundary(opts.sessionId, boundary))
           return resolve(incomplete());
-        resolve(bundle ? { bundle, stillRunning: false } : { bundle: null, stillRunning: true });
+        resolve(bundle ? { bundle: claimed(bundle), stillRunning: false } : { bundle: null, stillRunning: true });
       });
     };
     const remaining = () => Math.max(0, started + budget - Date.now());
@@ -33529,17 +34013,20 @@ var deliveredBundle = null;
 var guardedSession = null;
 async function flushContext() {
   if (hasCaptureGap("claude-code", guardedSession)) {
-    process.stdout.write(INCOMPLETE_CHECKPOINT_CONTEXT);
+    await writeHookOutput(INCOMPLETE_CHECKPOINT_CONTEXT);
     return;
   }
   const output = boundClaudeHookContext(contextParts.join(""));
-  process.stdout.write(output.context);
-  if (!output.capped && deliveredBundle && !deliveredBundle.stale && deliveredBundle.hook_render?.complete !== false) {
+  const bundle = deliveredBundle;
+  const written = await writeHookOutput(output.context);
+  if (written && !output.capped && bundle?.rendered && !bundle.stale && !bundle.inline_only && !bundle.reference_only && bundle.hook_render?.complete !== false) {
     await markLastResolveDelivered({
-      auditId: deliveredBundle.audit_id,
-      sessionId: deliveredBundle.session_id,
+      event: "lifecycle",
+      auditId: bundle.audit_id,
+      sessionId: bundle.session_id,
       host: "claude-code",
-      cwd: deliveredBundle.cwd
+      cwd: bundle.cwd
+    }).catch(() => {
     });
   }
 }
@@ -33548,8 +34035,14 @@ async function main() {
   const payload = await readStdinJson();
   if (isDelegatedHook(payload)) return emitContext(DELEGATED_CONTEXT + "\n");
   const cwd = payload?.cwd && path29.isAbsolute(payload.cwd) ? payload.cwd : process.cwd();
-  reportPluginHookActivity("claude-code", payload, cwd);
   const sessionId = payload?.session_id ?? sessionIdFromTranscriptPath(payload?.transcript_path);
+  const conflict = nativeTranscriptConflict("claude-code", payload?.transcript_path, sessionId);
+  if (conflict && !payload?.session_id) return emitContext(INCOMPLETE_CHECKPOINT_CONTEXT);
+  await inheritClearedPrivate(sessionId, { source: payload?.source ?? null, cwd }).catch(
+    () => false
+  );
+  if (conflict) return emitContext(INCOMPLETE_CHECKPOINT_CONTEXT);
+  reportPluginHookActivity("claude-code", payload, cwd);
   try {
     await resetContextGeneration({ cwd, host: "claude-code", session_id: sessionId });
   } catch {
@@ -33558,9 +34051,6 @@ async function main() {
     );
   }
   if (sessionId) process.env.MEMLIN_SESSION_ID = sessionId;
-  await inheritClearedPrivate(sessionId, { source: payload?.source ?? null, cwd }).catch(
-    () => false
-  );
   guardedSession = sessionId;
   if (hasCaptureGap("claude-code", sessionId)) return emitContext(INCOMPLETE_CHECKPOINT_CONTEXT);
   const refusal = await hookAuthRefusal({
@@ -33596,6 +34086,7 @@ async function main() {
     const outcome = await runResolveWithBudget({
       resolveBin: path29.resolve(path29.dirname(fileURLToPath4(import.meta.url)), "../cli/resolve.js"),
       task: CONVERSATION_RECOVERY_TASK,
+      lifecycle: true,
       cwd,
       host: "claude-code",
       sessionId,
@@ -33603,13 +34094,13 @@ async function main() {
       budgetMs: resolveBudgetMs(9500),
       claudeFrameBytes: Buffer.byteLength(contextParts.join("") + prefix + suffix, "utf8")
     });
-    deliveredBundle = outcome.bundle;
     emitContext(
       prefix + (outcome.bundle?.rendered ? buildInlineDeliveryEnvelope(outcome.bundle) : buildNoContextLine(
         outcome.stillRunning ? "resolve_pending" : "resolve_failed",
         outcome.exitCode
       )) + suffix
     );
+    deliveredBundle = outcome.bundle;
     return;
   }
   const companion = await companionForDelegation().catch(() => null);

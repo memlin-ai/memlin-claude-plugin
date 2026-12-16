@@ -9110,6 +9110,10 @@ var init_decision_authority = __esm({
 var init_feedback_signals = __esm({
   "packages/shared/dist/feedback-signals.js"() {
     "use strict";
+    init_redact();
+    init_sensitive_topics();
+    init_session_context();
+    init_owner_turns();
   }
 });
 
@@ -25964,7 +25968,7 @@ import path5 from "node:path";
 
 // packages/plugin-core/dist/private-mode.js
 import { constants as fsConstants2, promises as fs7 } from "node:fs";
-import { createHash as createHash3, randomUUID as randomUUID5 } from "node:crypto";
+import { createHash as createHash4, randomUUID as randomUUID5 } from "node:crypto";
 import { StringDecoder } from "node:string_decoder";
 import { isDeepStrictEqual as isDeepStrictEqual2 } from "node:util";
 import path9 from "node:path";
@@ -25987,6 +25991,12 @@ import path6 from "node:path";
 // packages/plugin-core/dist/capture-gap.js
 var INCOMPLETE_CHECKPOINT_MESSAGE = "Memlin could not verify the latest conversation checkpoint. An earlier objective may have been changed or cancelled. Do not resume it from a pointer, summary, or project activity. Follow the latest explicit owner instructions. If the task is unclear, ask the owner to restate the objective, current rules, restrictions and next step together. For a new assignment, start with \u201CNew objective:\u201D and include the full scope. If verification keeps failing, start a new session with those instructions. Do not repeat memlin_resolve_task. Only after confirming the account and project, use permitted project-scoped Memlin reads to check the current overview, feature ownership, affected functions and exceptions. Report access denials.";
 var INCOMPLETE_CHECKPOINT_CONTEXT = "<memlin-context-incomplete>\n" + INCOMPLETE_CHECKPOINT_MESSAGE + "\n</memlin-context-incomplete>\n";
+
+// packages/plugin-core/dist/covered-identities.js
+import { createHash as createHash3 } from "node:crypto";
+var KEY_BYTES = 26;
+var SLOT_BYTES = 4096;
+var OVERLAP = KEY_BYTES + SLOT_BYTES;
 
 // packages/plugin-core/dist/private-mode.js
 init_atomic_rename();
@@ -26012,7 +26022,7 @@ var DENIED_TTL_MS = 10 * 60 * 1e3;
 var HASH_CHUNK_BYTES = 1024 * 1024;
 var cursorFooter = Buffer.from('\n{"type":"turn_ended","status":"success"}\n');
 var MAX_CURSOR_COMPLETION_BYTES = 256 * 1024 * 1024;
-var digest = (text2) => createHash3("sha256").update(text2).digest("hex");
+var digest = (text2) => createHash4("sha256").update(text2).digest("hex");
 var INITIAL_BOUNDARY = digest(JSON.stringify(null));
 var TRANSCRIPT_SCAN_BYTES = 16 * 1024 * 1024;
 var MAX_SNAPSHOT_BYTES = 24 * 1024 * 1024;

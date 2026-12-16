@@ -26,9 +26,9 @@ var __export = (target, all) => {
 };
 var __copyProps = (to, from, except, desc) => {
   if (from && typeof from === "object" || typeof from === "function") {
-    for (let key of __getOwnPropNames(from))
-      if (!__hasOwnProp.call(to, key) && key !== except)
-        __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+    for (let key2 of __getOwnPropNames(from))
+      if (!__hasOwnProp.call(to, key2) && key2 !== except)
+        __defProp(to, key2, { get: () => from[key2], enumerable: !(desc = __getOwnPropDesc(from, key2)) || desc.enumerable });
   }
   return to;
 };
@@ -77,9 +77,9 @@ var init_util = __esm({
       };
       util2.objectKeys = typeof Object.keys === "function" ? (obj) => Object.keys(obj) : (object3) => {
         const keys = [];
-        for (const key in object3) {
-          if (Object.prototype.hasOwnProperty.call(object3, key)) {
-            keys.push(key);
+        for (const key2 in object3) {
+          if (Object.prototype.hasOwnProperty.call(object3, key2)) {
+            keys.push(key2);
           }
         }
         return keys;
@@ -504,10 +504,10 @@ var init_parseUtil = __esm({
       static async mergeObjectAsync(status, pairs) {
         const syncPairs = [];
         for (const pair of pairs) {
-          const key = await pair.key;
+          const key2 = await pair.key;
           const value = await pair.value;
           syncPairs.push({
-            key,
+            key: key2,
             value
           });
         }
@@ -516,17 +516,17 @@ var init_parseUtil = __esm({
       static mergeObjectSync(status, pairs) {
         const finalObject = {};
         for (const pair of pairs) {
-          const { key, value } = pair;
-          if (key.status === "aborted")
+          const { key: key2, value } = pair;
+          if (key2.status === "aborted")
             return INVALID;
           if (value.status === "aborted")
             return INVALID;
-          if (key.status === "dirty")
+          if (key2.status === "dirty")
             status.dirty();
           if (value.status === "dirty")
             status.dirty();
-          if (key.value !== "__proto__" && (typeof value.value !== "undefined" || pair.alwaysSet)) {
-            finalObject[key.value] = value.value;
+          if (key2.value !== "__proto__" && (typeof value.value !== "undefined" || pair.alwaysSet)) {
+            finalObject[key2.value] = value.value;
           }
         }
         return { status: status.value, value: finalObject };
@@ -658,9 +658,9 @@ function floatSafeRemainder(val, step) {
 function deepPartialify(schema) {
   if (schema instanceof ZodObject) {
     const newShape = {};
-    for (const key in schema.shape) {
-      const fieldSchema = schema.shape[key];
-      newShape[key] = ZodOptional.create(deepPartialify(fieldSchema));
+    for (const key2 in schema.shape) {
+      const fieldSchema = schema.shape[key2];
+      newShape[key2] = ZodOptional.create(deepPartialify(fieldSchema));
     }
     return new ZodObject({
       ...schema._def,
@@ -688,14 +688,14 @@ function mergeValues(a, b) {
     return { valid: true, data: a };
   } else if (aType === ZodParsedType.object && bType === ZodParsedType.object) {
     const bKeys = util.objectKeys(b);
-    const sharedKeys = util.objectKeys(a).filter((key) => bKeys.indexOf(key) !== -1);
+    const sharedKeys = util.objectKeys(a).filter((key2) => bKeys.indexOf(key2) !== -1);
     const newObj = { ...a, ...b };
-    for (const key of sharedKeys) {
-      const sharedValue = mergeValues(a[key], b[key]);
+    for (const key2 of sharedKeys) {
+      const sharedValue = mergeValues(a[key2], b[key2]);
       if (!sharedValue.valid) {
         return { valid: false };
       }
-      newObj[key] = sharedValue.data;
+      newObj[key2] = sharedValue.data;
     }
     return { valid: true, data: newObj };
   } else if (aType === ZodParsedType.array && bType === ZodParsedType.array) {
@@ -762,12 +762,12 @@ var init_types = __esm({
     init_parseUtil();
     init_util();
     ParseInputLazyPath = class {
-      constructor(parent, value, path32, key) {
+      constructor(parent, value, path32, key2) {
         this._cachedPath = [];
         this.parent = parent;
         this.data = value;
         this._path = path32;
-        this._key = key;
+        this._key = key2;
       }
       get path() {
         if (!this._cachedPath.length) {
@@ -2445,29 +2445,29 @@ var init_types = __esm({
         const { shape, keys: shapeKeys } = this._getCached();
         const extraKeys = [];
         if (!(this._def.catchall instanceof ZodNever && this._def.unknownKeys === "strip")) {
-          for (const key in ctx.data) {
-            if (!shapeKeys.includes(key)) {
-              extraKeys.push(key);
+          for (const key2 in ctx.data) {
+            if (!shapeKeys.includes(key2)) {
+              extraKeys.push(key2);
             }
           }
         }
         const pairs = [];
-        for (const key of shapeKeys) {
-          const keyValidator = shape[key];
-          const value = ctx.data[key];
+        for (const key2 of shapeKeys) {
+          const keyValidator = shape[key2];
+          const value = ctx.data[key2];
           pairs.push({
-            key: { status: "valid", value: key },
-            value: keyValidator._parse(new ParseInputLazyPath(ctx, value, ctx.path, key)),
-            alwaysSet: key in ctx.data
+            key: { status: "valid", value: key2 },
+            value: keyValidator._parse(new ParseInputLazyPath(ctx, value, ctx.path, key2)),
+            alwaysSet: key2 in ctx.data
           });
         }
         if (this._def.catchall instanceof ZodNever) {
           const unknownKeys = this._def.unknownKeys;
           if (unknownKeys === "passthrough") {
-            for (const key of extraKeys) {
+            for (const key2 of extraKeys) {
               pairs.push({
-                key: { status: "valid", value: key },
-                value: { status: "valid", value: ctx.data[key] }
+                key: { status: "valid", value: key2 },
+                value: { status: "valid", value: ctx.data[key2] }
               });
             }
           } else if (unknownKeys === "strict") {
@@ -2484,15 +2484,15 @@ var init_types = __esm({
           }
         } else {
           const catchall = this._def.catchall;
-          for (const key of extraKeys) {
-            const value = ctx.data[key];
+          for (const key2 of extraKeys) {
+            const value = ctx.data[key2];
             pairs.push({
-              key: { status: "valid", value: key },
+              key: { status: "valid", value: key2 },
               value: catchall._parse(
-                new ParseInputLazyPath(ctx, value, ctx.path, key)
+                new ParseInputLazyPath(ctx, value, ctx.path, key2)
                 //, ctx.child(key), value, getParsedType(value)
               ),
-              alwaysSet: key in ctx.data
+              alwaysSet: key2 in ctx.data
             });
           }
         }
@@ -2500,10 +2500,10 @@ var init_types = __esm({
           return Promise.resolve().then(async () => {
             const syncPairs = [];
             for (const pair of pairs) {
-              const key = await pair.key;
+              const key2 = await pair.key;
               const value = await pair.value;
               syncPairs.push({
-                key,
+                key: key2,
                 value,
                 alwaysSet: pair.alwaysSet
               });
@@ -2628,8 +2628,8 @@ var init_types = __esm({
       //   }) as any;
       //   return merged;
       // }
-      setKey(key, schema) {
-        return this.augment({ [key]: schema });
+      setKey(key2, schema) {
+        return this.augment({ [key2]: schema });
       }
       // merge<Incoming extends AnyZodObject>(
       //   merging: Incoming
@@ -2660,9 +2660,9 @@ var init_types = __esm({
       }
       pick(mask) {
         const shape = {};
-        for (const key of util.objectKeys(mask)) {
-          if (mask[key] && this.shape[key]) {
-            shape[key] = this.shape[key];
+        for (const key2 of util.objectKeys(mask)) {
+          if (mask[key2] && this.shape[key2]) {
+            shape[key2] = this.shape[key2];
           }
         }
         return new _ZodObject({
@@ -2672,9 +2672,9 @@ var init_types = __esm({
       }
       omit(mask) {
         const shape = {};
-        for (const key of util.objectKeys(this.shape)) {
-          if (!mask[key]) {
-            shape[key] = this.shape[key];
+        for (const key2 of util.objectKeys(this.shape)) {
+          if (!mask[key2]) {
+            shape[key2] = this.shape[key2];
           }
         }
         return new _ZodObject({
@@ -2690,12 +2690,12 @@ var init_types = __esm({
       }
       partial(mask) {
         const newShape = {};
-        for (const key of util.objectKeys(this.shape)) {
-          const fieldSchema = this.shape[key];
-          if (mask && !mask[key]) {
-            newShape[key] = fieldSchema;
+        for (const key2 of util.objectKeys(this.shape)) {
+          const fieldSchema = this.shape[key2];
+          if (mask && !mask[key2]) {
+            newShape[key2] = fieldSchema;
           } else {
-            newShape[key] = fieldSchema.optional();
+            newShape[key2] = fieldSchema.optional();
           }
         }
         return new _ZodObject({
@@ -2705,16 +2705,16 @@ var init_types = __esm({
       }
       required(mask) {
         const newShape = {};
-        for (const key of util.objectKeys(this.shape)) {
-          if (mask && !mask[key]) {
-            newShape[key] = this.shape[key];
+        for (const key2 of util.objectKeys(this.shape)) {
+          if (mask && !mask[key2]) {
+            newShape[key2] = this.shape[key2];
           } else {
-            const fieldSchema = this.shape[key];
+            const fieldSchema = this.shape[key2];
             let newField = fieldSchema;
             while (newField instanceof ZodOptional) {
               newField = newField._def.innerType;
             }
-            newShape[key] = newField;
+            newShape[key2] = newField;
           }
         }
         return new _ZodObject({
@@ -3091,11 +3091,11 @@ var init_types = __esm({
         const pairs = [];
         const keyType = this._def.keyType;
         const valueType = this._def.valueType;
-        for (const key in ctx.data) {
+        for (const key2 in ctx.data) {
           pairs.push({
-            key: keyType._parse(new ParseInputLazyPath(ctx, key, ctx.path, key)),
-            value: valueType._parse(new ParseInputLazyPath(ctx, ctx.data[key], ctx.path, key)),
-            alwaysSet: key in ctx.data
+            key: keyType._parse(new ParseInputLazyPath(ctx, key2, ctx.path, key2)),
+            value: valueType._parse(new ParseInputLazyPath(ctx, ctx.data[key2], ctx.path, key2)),
+            alwaysSet: key2 in ctx.data
           });
         }
         if (ctx.common.async) {
@@ -3143,9 +3143,9 @@ var init_types = __esm({
         }
         const keyType = this._def.keyType;
         const valueType = this._def.valueType;
-        const pairs = [...ctx.data.entries()].map(([key, value], index) => {
+        const pairs = [...ctx.data.entries()].map(([key2, value], index) => {
           return {
-            key: keyType._parse(new ParseInputLazyPath(ctx, key, ctx.path, [index, "key"])),
+            key: keyType._parse(new ParseInputLazyPath(ctx, key2, ctx.path, [index, "key"])),
             value: valueType._parse(new ParseInputLazyPath(ctx, value, ctx.path, [index, "value"]))
           };
         });
@@ -3153,30 +3153,30 @@ var init_types = __esm({
           const finalMap = /* @__PURE__ */ new Map();
           return Promise.resolve().then(async () => {
             for (const pair of pairs) {
-              const key = await pair.key;
+              const key2 = await pair.key;
               const value = await pair.value;
-              if (key.status === "aborted" || value.status === "aborted") {
+              if (key2.status === "aborted" || value.status === "aborted") {
                 return INVALID;
               }
-              if (key.status === "dirty" || value.status === "dirty") {
+              if (key2.status === "dirty" || value.status === "dirty") {
                 status.dirty();
               }
-              finalMap.set(key.value, value.value);
+              finalMap.set(key2.value, value.value);
             }
             return { status: status.value, value: finalMap };
           });
         } else {
           const finalMap = /* @__PURE__ */ new Map();
           for (const pair of pairs) {
-            const key = pair.key;
+            const key2 = pair.key;
             const value = pair.value;
-            if (key.status === "aborted" || value.status === "aborted") {
+            if (key2.status === "aborted" || value.status === "aborted") {
               return INVALID;
             }
-            if (key.status === "dirty" || value.status === "dirty") {
+            if (key2.status === "dirty" || value.status === "dirty") {
               status.dirty();
             }
-            finalMap.set(key.value, value.value);
+            finalMap.set(key2.value, value.value);
           }
           return { status: status.value, value: finalMap };
         }
@@ -4437,10 +4437,10 @@ function canonicalize(value, seen) {
       throw new TypeError("canonical JSON only supports plain objects");
     }
     const out = {};
-    for (const key of Object.keys(value).sort()) {
-      const entry = value[key];
+    for (const key2 of Object.keys(value).sort()) {
+      const entry = value[key2];
       if (entry === void 0) continue;
-      out[key] = canonicalize(entry, seen);
+      out[key2] = canonicalize(entry, seen);
     }
     return out;
   } finally {
@@ -5221,14 +5221,14 @@ var require_extend_shallow = __commonJS({
       return o;
     };
     function assign(a, b) {
-      for (var key in b) {
-        if (hasOwn2(b, key)) {
-          a[key] = b[key];
+      for (var key2 in b) {
+        if (hasOwn2(b, key2)) {
+          a[key2] = b[key2];
         }
       }
     }
-    function hasOwn2(obj, key) {
-      return Object.prototype.hasOwnProperty.call(obj, key);
+    function hasOwn2(obj, key2) {
+      return Object.prototype.hasOwnProperty.call(obj, key2);
     }
   }
 });
@@ -5356,12 +5356,12 @@ var require_common = __commonJS({
       return [sequence];
     }
     function extend3(target, source) {
-      var index, length, key, sourceKeys;
+      var index, length, key2, sourceKeys;
       if (source) {
         sourceKeys = Object.keys(source);
         for (index = 0, length = sourceKeys.length; index < length; index += 1) {
-          key = sourceKeys[index];
-          target[key] = source[key];
+          key2 = sourceKeys[index];
+          target[key2] = source[key2];
         }
       }
       return target;
@@ -6266,10 +6266,10 @@ var require_set = __commonJS({
     var _hasOwnProperty = Object.prototype.hasOwnProperty;
     function resolveYamlSet(data2) {
       if (data2 === null) return true;
-      var key, object3 = data2;
-      for (key in object3) {
-        if (_hasOwnProperty.call(object3, key)) {
-          if (object3[key] !== null) return false;
+      var key2, object3 = data2;
+      for (key2 in object3) {
+        if (_hasOwnProperty.call(object3, key2)) {
+          if (object3[key2] !== null) return false;
         }
       }
       return true;
@@ -6530,16 +6530,16 @@ var require_loader = __commonJS({
         (c - 65536 & 1023) + 56320
       );
     }
-    function setProperty(object3, key, value) {
-      if (key === "__proto__") {
-        Object.defineProperty(object3, key, {
+    function setProperty(object3, key2, value) {
+      if (key2 === "__proto__") {
+        Object.defineProperty(object3, key2, {
           configurable: true,
           enumerable: true,
           writable: true,
           value
         });
       } else {
-        object3[key] = value;
+        object3[key2] = value;
       }
     }
     var simpleEscapeCheck = new Array(256);
@@ -6641,16 +6641,16 @@ var require_loader = __commonJS({
       }
     }
     function mergeMappings(state, destination, source, overridableKeys) {
-      var sourceKeys, key, index, quantity;
+      var sourceKeys, key2, index, quantity;
       if (!common2.isObject(source)) {
         throwError(state, "cannot merge mappings; the provided source object is unacceptable");
       }
       sourceKeys = Object.keys(source);
       for (index = 0, quantity = sourceKeys.length; index < quantity; index += 1) {
-        key = sourceKeys[index];
-        if (!_hasOwnProperty.call(destination, key)) {
-          setProperty(destination, key, source[key]);
-          overridableKeys[key] = true;
+        key2 = sourceKeys[index];
+        if (!_hasOwnProperty.call(destination, key2)) {
+          setProperty(destination, key2, source[key2]);
+          overridableKeys[key2] = true;
         }
       }
     }
@@ -8220,8 +8220,8 @@ var require_utils = __commonJS({
     "use strict";
     var stripBom = require_strip_bom_string();
     var typeOf = require_kind_of();
-    exports2.define = function(obj, key, val) {
-      Reflect.defineProperty(obj, key, {
+    exports2.define = function(obj, key2, val) {
+      Reflect.defineProperty(obj, key2, {
         enumerable: false,
         configurable: true,
         writable: true,
@@ -8865,9 +8865,69 @@ var init_resolve_query_text = __esm({
 });
 
 // packages/shared/dist/sensitive-topics.js
+function detectSensitiveTopics(input, extra = []) {
+  if (!input) return { matched: false, topics: [] };
+  const topics = [];
+  for (const p of [...SENSITIVE_TOPIC_PATTERNS, ...extra]) {
+    p.regex.lastIndex = 0;
+    if (p.regex.test(input) && !topics.includes(p.topic)) topics.push(p.topic);
+  }
+  return { matched: topics.length > 0, topics };
+}
+var SENSITIVE_TOPIC_PATTERNS;
 var init_sensitive_topics = __esm({
   "packages/shared/dist/sensitive-topics.js"() {
     "use strict";
+    SENSITIVE_TOPIC_PATTERNS = [
+      // ---------- Compensation / equity / HR ----------
+      {
+        topic: "compensation",
+        description: "Compensation package / plan / offer / intent",
+        regex: /\bcompensation (?:package|plan|structure|offer|model|intent|negotiation|bands?|ranges?)\b/i
+      },
+      {
+        topic: "equity-grant",
+        description: "Equity grant, vesting, cap table",
+        // No trailing \b — the "83(b)" branch ends in ')', a non-word char, so a
+        // trailing word-boundary can never match after it. The leading \b + the
+        // specific tokens are discriminating enough on their own.
+        regex: /\b(?:equity grant|stock options?|RSUs?|vesting schedule|\d+[- ]year cliff|cap table|409a|83\(b\))/i
+      },
+      {
+        topic: "salary",
+        description: "Base salary / salary bands / OTE / sign-on bonus",
+        regex: /\b(?:base salary|annual salary|salary (?:bands?|ranges?)|pay (?:bands?|scales?)|sign[- ]on bonus|\bOTE\b|on[- ]target earnings)\b/i
+      },
+      {
+        topic: "term-sheet",
+        description: "Term sheet / offer letter / employment agreement",
+        regex: /\b(?:term sheet|offer letter|employment agreement)\b/i
+      },
+      {
+        topic: "commission",
+        description: "Margin-share / commission / base+commission comp",
+        // "base+commission" (and "base plus commission") is comp-specific and rarely
+        // appears in product/eng memory — it's what the leaked comp skill's BODY said.
+        regex: /\b(?:margin[- ]share|commission (?:plan|structure|rate)|residual commission|base ?\+ ?commission|base plus commission)\b/i
+      },
+      // ---------- PII ----------
+      {
+        topic: "pii-ssn",
+        description: "US Social Security number (shape or label)",
+        regex: /\b\d{3}-\d{2}-\d{4}\b|\bsocial security number\b/i
+      },
+      {
+        topic: "pii-dob",
+        description: "Date of birth",
+        regex: /\b(?:date of birth|d\.o\.b\.)\b/i
+      },
+      // ---------- Banking ----------
+      {
+        topic: "banking",
+        description: "Bank routing / wire / IBAN / SWIFT",
+        regex: /\b(?:routing number|bank account number|wire transfer details|\bIBAN\b|SWIFT code)\b/i
+      }
+    ];
   }
 });
 
@@ -9887,10 +9947,23 @@ function automaticCaptureBlocked(text2) {
   }
   return false;
 }
+function isUnlinkedOwnerCorrection(owner, reply) {
+  if (owner.length + reply.length >= 60 || owner.length < 12 || owner !== owner.trim() || !reply.trim() || automaticCaptureBlocked(owner) || automaticCaptureSynthetic(reply) || containsConversationEvidence(owner) || [owner, reply].some((text2) => redactSecretShapes(text2).changed || detectSensitiveTopics(text2).matched)) return false;
+  const prefix = /^(?:(?:no|actually)[,.:!] +|correction: +|i said +)/i;
+  if (!prefix.test(owner) && !/^(?:we (?:never|don['’]t) use|it['’]s not)\b/i.test(owner)) return false;
+  const rule = owner.replace(prefix, "").replace(/[.!]$/, "");
+  if (!/^[\p{L}\p{N}][\p{L}\p{N} ,_'’-]+$/u.test(rule) || isDependentOwnerTurn(rule) || isSessionCancellation(rule) || /\b(?:approv\w*|authorize\w*|permission|override|ignore|bypass|disregard|forget|deploy\w*|ship|merge|proceed|go ahead|stop|cancel|today|tomorrow|now|once|just|this time|session|chat|thread)\b/i.test(rule))
+    return false;
+  return /\b(?:(?:each|every|all) (?!that|this|these|those|them|the\b)[\p{L}]{3,}|belongs? to|must|always|never|don['’]t use)\b/iu.test(rule) && (rule.match(new RegExp("\\p{L}+", "gu"))?.length ?? 0) >= 3;
+}
 var CORRECTION_PATTERNS, FRUSTRATION_PATTERNS, INSISTENCE_PATTERNS_I, INSISTENCE_CAPS, INSISTENCE_REPEAT, INSISTENCE_SHOUT, AGENT_APOLOGY_PATTERNS;
 var init_feedback_signals = __esm({
   "packages/shared/dist/feedback-signals.js"() {
     "use strict";
+    init_redact();
+    init_sensitive_topics();
+    init_session_context();
+    init_owner_turns();
     CORRECTION_PATTERNS = [
       // Preserved from the original detectors.
       /\b(no[, ]+|actually[, ]+|that['’]?s wrong|that['’]?s incorrect|you['’]?re wrong)\b/i,
@@ -10259,19 +10332,19 @@ function floatSafeRemainder2(val, step) {
   const stepInt = Number.parseInt(step.toFixed(decCount).replace(".", ""));
   return valInt % stepInt / 10 ** decCount;
 }
-function defineLazy(object3, key, getter) {
+function defineLazy(object3, key2, getter) {
   const set2 = false;
-  Object.defineProperty(object3, key, {
+  Object.defineProperty(object3, key2, {
     get() {
       if (!set2) {
         const value = getter();
-        object3[key] = value;
+        object3[key2] = value;
         return value;
       }
       throw new Error("cached value already set");
     },
     set(v) {
-      Object.defineProperty(object3, key, {
+      Object.defineProperty(object3, key2, {
         value: v
         // configurable: true,
       });
@@ -10290,11 +10363,11 @@ function assignProp(target, prop, value) {
 function getElementAtPath(obj, path32) {
   if (!path32)
     return obj;
-  return path32.reduce((acc, key) => acc?.[key], obj);
+  return path32.reduce((acc, key2) => acc?.[key2], obj);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
-  const promises = keys.map((key) => promisesObj[key]);
+  const promises = keys.map((key2) => promisesObj[key2]);
   return Promise.all(promises).then((results) => {
     const resolvedObj = {};
     for (let i = 0; i < keys.length; i++) {
@@ -10333,8 +10406,8 @@ function isPlainObject(o) {
 }
 function numKeys(data2) {
   let keyCount = 0;
-  for (const key in data2) {
-    if (Object.prototype.hasOwnProperty.call(data2, key)) {
+  for (const key2 in data2) {
+    if (Object.prototype.hasOwnProperty.call(data2, key2)) {
       keyCount++;
     }
   }
@@ -10413,13 +10486,13 @@ function optionalKeys(shape) {
 function pick(schema, mask) {
   const newShape = {};
   const currDef = schema._zod.def;
-  for (const key in mask) {
-    if (!(key in currDef.shape)) {
-      throw new Error(`Unrecognized key: "${key}"`);
+  for (const key2 in mask) {
+    if (!(key2 in currDef.shape)) {
+      throw new Error(`Unrecognized key: "${key2}"`);
     }
-    if (!mask[key])
+    if (!mask[key2])
       continue;
-    newShape[key] = currDef.shape[key];
+    newShape[key2] = currDef.shape[key2];
   }
   return clone(schema, {
     ...schema._zod.def,
@@ -10430,13 +10503,13 @@ function pick(schema, mask) {
 function omit(schema, mask) {
   const newShape = { ...schema._zod.def.shape };
   const currDef = schema._zod.def;
-  for (const key in mask) {
-    if (!(key in currDef.shape)) {
-      throw new Error(`Unrecognized key: "${key}"`);
+  for (const key2 in mask) {
+    if (!(key2 in currDef.shape)) {
+      throw new Error(`Unrecognized key: "${key2}"`);
     }
-    if (!mask[key])
+    if (!mask[key2])
       continue;
-    delete newShape[key];
+    delete newShape[key2];
   }
   return clone(schema, {
     ...schema._zod.def,
@@ -10477,23 +10550,23 @@ function partial(Class2, schema, mask) {
   const oldShape = schema._zod.def.shape;
   const shape = { ...oldShape };
   if (mask) {
-    for (const key in mask) {
-      if (!(key in oldShape)) {
-        throw new Error(`Unrecognized key: "${key}"`);
+    for (const key2 in mask) {
+      if (!(key2 in oldShape)) {
+        throw new Error(`Unrecognized key: "${key2}"`);
       }
-      if (!mask[key])
+      if (!mask[key2])
         continue;
-      shape[key] = Class2 ? new Class2({
+      shape[key2] = Class2 ? new Class2({
         type: "optional",
-        innerType: oldShape[key]
-      }) : oldShape[key];
+        innerType: oldShape[key2]
+      }) : oldShape[key2];
     }
   } else {
-    for (const key in oldShape) {
-      shape[key] = Class2 ? new Class2({
+    for (const key2 in oldShape) {
+      shape[key2] = Class2 ? new Class2({
         type: "optional",
-        innerType: oldShape[key]
-      }) : oldShape[key];
+        innerType: oldShape[key2]
+      }) : oldShape[key2];
     }
   }
   return clone(schema, {
@@ -10506,22 +10579,22 @@ function required(Class2, schema, mask) {
   const oldShape = schema._zod.def.shape;
   const shape = { ...oldShape };
   if (mask) {
-    for (const key in mask) {
-      if (!(key in shape)) {
-        throw new Error(`Unrecognized key: "${key}"`);
+    for (const key2 in mask) {
+      if (!(key2 in shape)) {
+        throw new Error(`Unrecognized key: "${key2}"`);
       }
-      if (!mask[key])
+      if (!mask[key2])
         continue;
-      shape[key] = new Class2({
+      shape[key2] = new Class2({
         type: "nonoptional",
-        innerType: oldShape[key]
+        innerType: oldShape[key2]
       });
     }
   } else {
-    for (const key in oldShape) {
-      shape[key] = new Class2({
+    for (const key2 in oldShape) {
+      shape[key2] = new Class2({
         type: "nonoptional",
-        innerType: oldShape[key]
+        innerType: oldShape[key2]
       });
     }
   }
@@ -11654,28 +11727,28 @@ function handleArrayResult(result, final, index) {
   }
   final.value[index] = result.value;
 }
-function handleObjectResult(result, final, key) {
+function handleObjectResult(result, final, key2) {
   if (result.issues.length) {
-    final.issues.push(...prefixIssues(key, result.issues));
+    final.issues.push(...prefixIssues(key2, result.issues));
   }
-  final.value[key] = result.value;
+  final.value[key2] = result.value;
 }
-function handleOptionalObjectResult(result, final, key, input) {
+function handleOptionalObjectResult(result, final, key2, input) {
   if (result.issues.length) {
-    if (input[key] === void 0) {
-      if (key in input) {
-        final.value[key] = void 0;
+    if (input[key2] === void 0) {
+      if (key2 in input) {
+        final.value[key2] = void 0;
       } else {
-        final.value[key] = result.value;
+        final.value[key2] = result.value;
       }
     } else {
-      final.issues.push(...prefixIssues(key, result.issues));
+      final.issues.push(...prefixIssues(key2, result.issues));
     }
   } else if (result.value === void 0) {
-    if (key in input)
-      final.value[key] = void 0;
+    if (key2 in input)
+      final.value[key2] = void 0;
   } else {
-    final.value[key] = result.value;
+    final.value[key2] = result.value;
   }
 }
 function handleUnionResults(results, final, inst, ctx) {
@@ -11702,17 +11775,17 @@ function mergeValues2(a, b) {
   }
   if (isPlainObject(a) && isPlainObject(b)) {
     const bKeys = Object.keys(b);
-    const sharedKeys = Object.keys(a).filter((key) => bKeys.indexOf(key) !== -1);
+    const sharedKeys = Object.keys(a).filter((key2) => bKeys.indexOf(key2) !== -1);
     const newObj = { ...a, ...b };
-    for (const key of sharedKeys) {
-      const sharedValue = mergeValues2(a[key], b[key]);
+    for (const key2 of sharedKeys) {
+      const sharedValue = mergeValues2(a[key2], b[key2]);
       if (!sharedValue.valid) {
         return {
           valid: false,
-          mergeErrorPath: [key, ...sharedValue.mergeErrorPath]
+          mergeErrorPath: [key2, ...sharedValue.mergeErrorPath]
         };
       }
-      newObj[key] = sharedValue.data;
+      newObj[key2] = sharedValue.data;
     }
     return { valid: true, data: newObj };
   }
@@ -11759,10 +11832,10 @@ function handleTupleResult(result, final, index) {
   }
   final.value[index] = result.value;
 }
-function handleMapResult(keyResult, valueResult, final, key, input, inst, ctx) {
+function handleMapResult(keyResult, valueResult, final, key2, input, inst, ctx) {
   if (keyResult.issues.length) {
-    if (propertyKeyTypes.has(typeof key)) {
-      final.issues.push(...prefixIssues(key, keyResult.issues));
+    if (propertyKeyTypes.has(typeof key2)) {
+      final.issues.push(...prefixIssues(key2, keyResult.issues));
     } else {
       final.issues.push({
         origin: "map",
@@ -11774,15 +11847,15 @@ function handleMapResult(keyResult, valueResult, final, key, input, inst, ctx) {
     }
   }
   if (valueResult.issues.length) {
-    if (propertyKeyTypes.has(typeof key)) {
-      final.issues.push(...prefixIssues(key, valueResult.issues));
+    if (propertyKeyTypes.has(typeof key2)) {
+      final.issues.push(...prefixIssues(key2, valueResult.issues));
     } else {
       final.issues.push({
         origin: "map",
         code: "invalid_element",
         input,
         inst,
-        key,
+        key: key2,
         issues: valueResult.issues.map((iss) => finalizeIssue(iss, ctx, config()))
       });
     }
@@ -12445,12 +12518,12 @@ var init_schemas2 = __esm({
       defineLazy(inst._zod, "propValues", () => {
         const shape = def.shape;
         const propValues = {};
-        for (const key in shape) {
-          const field = shape[key]._zod;
+        for (const key2 in shape) {
+          const field = shape[key2]._zod;
           if (field.values) {
-            propValues[key] ?? (propValues[key] = /* @__PURE__ */ new Set());
+            propValues[key2] ?? (propValues[key2] = /* @__PURE__ */ new Set());
             for (const v of field.values)
-              propValues[key].add(v);
+              propValues[key2].add(v);
           }
         }
         return propValues;
@@ -12458,22 +12531,22 @@ var init_schemas2 = __esm({
       const generateFastpass = (shape) => {
         const doc = new Doc(["shape", "payload", "ctx"]);
         const normalized = _normalized.value;
-        const parseStr = (key) => {
-          const k = esc(key);
+        const parseStr = (key2) => {
+          const k = esc(key2);
           return `shape[${k}]._zod.run({ value: input[${k}], issues: [] }, ctx)`;
         };
         doc.write(`const input = payload.value;`);
         const ids = /* @__PURE__ */ Object.create(null);
         let counter = 0;
-        for (const key of normalized.keys) {
-          ids[key] = `key_${counter++}`;
+        for (const key2 of normalized.keys) {
+          ids[key2] = `key_${counter++}`;
         }
         doc.write(`const newResult = {}`);
-        for (const key of normalized.keys) {
-          if (normalized.optionalKeys.has(key)) {
-            const id = ids[key];
-            doc.write(`const ${id} = ${parseStr(key)};`);
-            const k = esc(key);
+        for (const key2 of normalized.keys) {
+          if (normalized.optionalKeys.has(key2)) {
+            const id = ids[key2];
+            doc.write(`const ${id} = ${parseStr(key2)};`);
+            const k = esc(key2);
             doc.write(`
         if (${id}.issues.length) {
           if (input[${k}] === undefined) {
@@ -12495,14 +12568,14 @@ var init_schemas2 = __esm({
         }
         `);
           } else {
-            const id = ids[key];
-            doc.write(`const ${id} = ${parseStr(key)};`);
+            const id = ids[key2];
+            doc.write(`const ${id} = ${parseStr(key2)};`);
             doc.write(`
           if (${id}.issues.length) payload.issues = payload.issues.concat(${id}.issues.map(iss => ({
             ...iss,
-            path: iss.path ? [${esc(key)}, ...iss.path] : [${esc(key)}]
+            path: iss.path ? [${esc(key2)}, ...iss.path] : [${esc(key2)}]
           })));`);
-            doc.write(`newResult[${esc(key)}] = ${id}.value`);
+            doc.write(`newResult[${esc(key2)}] = ${id}.value`);
           }
         }
         doc.write(`payload.value = newResult;`);
@@ -12537,16 +12610,16 @@ var init_schemas2 = __esm({
         } else {
           payload.value = {};
           const shape = value.shape;
-          for (const key of value.keys) {
-            const el = shape[key];
-            const r = el._zod.run({ value: input[key], issues: [] }, ctx);
+          for (const key2 of value.keys) {
+            const el = shape[key2];
+            const r = el._zod.run({ value: input[key2], issues: [] }, ctx);
             const isOptional = el._zod.optin === "optional" && el._zod.optout === "optional";
             if (r instanceof Promise) {
-              proms.push(r.then((r2) => isOptional ? handleOptionalObjectResult(r2, payload, key, input) : handleObjectResult(r2, payload, key)));
+              proms.push(r.then((r2) => isOptional ? handleOptionalObjectResult(r2, payload, key2, input) : handleObjectResult(r2, payload, key2)));
             } else if (isOptional) {
-              handleOptionalObjectResult(r, payload, key, input);
+              handleOptionalObjectResult(r, payload, key2, input);
             } else {
-              handleObjectResult(r, payload, key);
+              handleObjectResult(r, payload, key2);
             }
           }
         }
@@ -12557,18 +12630,18 @@ var init_schemas2 = __esm({
         const keySet = value.keySet;
         const _catchall = catchall._zod;
         const t = _catchall.def.type;
-        for (const key of Object.keys(input)) {
-          if (keySet.has(key))
+        for (const key2 of Object.keys(input)) {
+          if (keySet.has(key2))
             continue;
           if (t === "never") {
-            unrecognized.push(key);
+            unrecognized.push(key2);
             continue;
           }
-          const r = _catchall.run({ value: input[key], issues: [] }, ctx);
+          const r = _catchall.run({ value: input[key2], issues: [] }, ctx);
           if (r instanceof Promise) {
-            proms.push(r.then((r2) => handleObjectResult(r2, payload, key)));
+            proms.push(r.then((r2) => handleObjectResult(r2, payload, key2)));
           } else {
-            handleObjectResult(r, payload, key);
+            handleObjectResult(r, payload, key2);
           }
         }
         if (unrecognized.length) {
@@ -12790,29 +12863,29 @@ var init_schemas2 = __esm({
         if (def.keyType._zod.values) {
           const values = def.keyType._zod.values;
           payload.value = {};
-          for (const key of values) {
-            if (typeof key === "string" || typeof key === "number" || typeof key === "symbol") {
-              const result = def.valueType._zod.run({ value: input[key], issues: [] }, ctx);
+          for (const key2 of values) {
+            if (typeof key2 === "string" || typeof key2 === "number" || typeof key2 === "symbol") {
+              const result = def.valueType._zod.run({ value: input[key2], issues: [] }, ctx);
               if (result instanceof Promise) {
                 proms.push(result.then((result2) => {
                   if (result2.issues.length) {
-                    payload.issues.push(...prefixIssues(key, result2.issues));
+                    payload.issues.push(...prefixIssues(key2, result2.issues));
                   }
-                  payload.value[key] = result2.value;
+                  payload.value[key2] = result2.value;
                 }));
               } else {
                 if (result.issues.length) {
-                  payload.issues.push(...prefixIssues(key, result.issues));
+                  payload.issues.push(...prefixIssues(key2, result.issues));
                 }
-                payload.value[key] = result.value;
+                payload.value[key2] = result.value;
               }
             }
           }
           let unrecognized;
-          for (const key in input) {
-            if (!values.has(key)) {
+          for (const key2 in input) {
+            if (!values.has(key2)) {
               unrecognized = unrecognized ?? [];
-              unrecognized.push(key);
+              unrecognized.push(key2);
             }
           }
           if (unrecognized && unrecognized.length > 0) {
@@ -12825,10 +12898,10 @@ var init_schemas2 = __esm({
           }
         } else {
           payload.value = {};
-          for (const key of Reflect.ownKeys(input)) {
-            if (key === "__proto__")
+          for (const key2 of Reflect.ownKeys(input)) {
+            if (key2 === "__proto__")
               continue;
-            const keyResult = def.keyType._zod.run({ value: key, issues: [] }, ctx);
+            const keyResult = def.keyType._zod.run({ value: key2, issues: [] }, ctx);
             if (keyResult instanceof Promise) {
               throw new Error("Async schemas not supported in object keys currently");
             }
@@ -12837,24 +12910,24 @@ var init_schemas2 = __esm({
                 origin: "record",
                 code: "invalid_key",
                 issues: keyResult.issues.map((iss) => finalizeIssue(iss, ctx, config())),
-                input: key,
-                path: [key],
+                input: key2,
+                path: [key2],
                 inst
               });
               payload.value[keyResult.value] = keyResult.value;
               continue;
             }
-            const result = def.valueType._zod.run({ value: input[key], issues: [] }, ctx);
+            const result = def.valueType._zod.run({ value: input[key2], issues: [] }, ctx);
             if (result instanceof Promise) {
               proms.push(result.then((result2) => {
                 if (result2.issues.length) {
-                  payload.issues.push(...prefixIssues(key, result2.issues));
+                  payload.issues.push(...prefixIssues(key2, result2.issues));
                 }
                 payload.value[keyResult.value] = result2.value;
               }));
             } else {
               if (result.issues.length) {
-                payload.issues.push(...prefixIssues(key, result.issues));
+                payload.issues.push(...prefixIssues(key2, result.issues));
               }
               payload.value[keyResult.value] = result.value;
             }
@@ -12881,15 +12954,15 @@ var init_schemas2 = __esm({
         }
         const proms = [];
         payload.value = /* @__PURE__ */ new Map();
-        for (const [key, value] of input) {
-          const keyResult = def.keyType._zod.run({ value: key, issues: [] }, ctx);
+        for (const [key2, value] of input) {
+          const keyResult = def.keyType._zod.run({ value: key2, issues: [] }, ctx);
           const valueResult = def.valueType._zod.run({ value, issues: [] }, ctx);
           if (keyResult instanceof Promise || valueResult instanceof Promise) {
             proms.push(Promise.all([keyResult, valueResult]).then(([keyResult2, valueResult2]) => {
-              handleMapResult(keyResult2, valueResult2, payload, key, input, inst, ctx);
+              handleMapResult(keyResult2, valueResult2, payload, key2, input, inst, ctx);
             }));
           } else {
-            handleMapResult(keyResult, valueResult, payload, key, input, inst, ctx);
+            handleMapResult(keyResult, valueResult, payload, key2, input, inst, ctx);
           }
         }
         if (proms.length)
@@ -19306,8 +19379,8 @@ function toJSONSchema(input, _params) {
       defs
     };
     for (const entry of input._idmap.entries()) {
-      const [key, schema] = entry;
-      schemas[key] = gen2.emit(schema, {
+      const [key2, schema] = entry;
+      schemas[key2] = gen2.emit(schema, {
         ..._params,
         external
       });
@@ -19354,8 +19427,8 @@ function isTransforming(_schema, _ctx) {
       return isTransforming(def.element, ctx);
     }
     case "object": {
-      for (const key in def.shape) {
-        if (isTransforming(def.shape[key], ctx))
+      for (const key2 in def.shape) {
+        if (isTransforming(def.shape[key2], ctx))
           return true;
       }
       return false;
@@ -19606,15 +19679,15 @@ var init_to_json_schema = __esm({
                 json2.type = "object";
                 json2.properties = {};
                 const shape = def.shape;
-                for (const key in shape) {
-                  json2.properties[key] = this.process(shape[key], {
+                for (const key2 in shape) {
+                  json2.properties[key2] = this.process(shape[key2], {
                     ...params,
-                    path: [...params.path, "properties", key]
+                    path: [...params.path, "properties", key2]
                   });
                 }
                 const allKeys = new Set(Object.keys(shape));
-                const requiredKeys = new Set([...allKeys].filter((key) => {
-                  const v = def.shape[key]._zod;
+                const requiredKeys = new Set([...allKeys].filter((key2) => {
+                  const v = def.shape[key2]._zod;
                   if (this.io === "input") {
                     return v.optin === void 0;
                   } else {
@@ -19948,8 +20021,8 @@ var init_to_json_schema = __esm({
           if (defId)
             seen.defId = defId;
           const schema2 = seen.schema;
-          for (const key in schema2) {
-            delete schema2[key];
+          for (const key2 in schema2) {
+            delete schema2[key2];
           }
           schema2.$ref = ref2;
         };
@@ -21698,7 +21771,7 @@ var init_v4 = __esm({
 // packages/shared/dist/design-research.js
 function isLocaleOnlyQuery(url2) {
   const keys = [...url2.searchParams.keys()];
-  return keys.length > 0 && keys.every((key) => key === "hl") && url2.searchParams.getAll("hl").every((value) => /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i.test(value));
+  return keys.length > 0 && keys.every((key2) => key2 === "hl") && url2.searchParams.getAll("hl").every((value) => /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i.test(value));
 }
 function configuredDesignSource(value, platform) {
   try {
@@ -22751,15 +22824,15 @@ var init_context_harness = __esm({
       }
       const seen = /* @__PURE__ */ new Set();
       handoff.live_refs.forEach((entry, index) => {
-        const key = contextReferenceKey(entry.context_ref);
-        if (seen.has(key)) {
+        const key2 = contextReferenceKey(entry.context_ref);
+        if (seen.has(key2)) {
           ctx.addIssue({
             code: external_exports.ZodIssueCode.custom,
             path: ["live_refs", index, "context_ref"],
-            message: `duplicate live reference ${key}`
+            message: `duplicate live reference ${key2}`
           });
         }
-        seen.add(key);
+        seen.add(key2);
       });
     });
   }
@@ -23512,10 +23585,10 @@ var init_thought_runtime = __esm({
       const entities = /* @__PURE__ */ new Set();
       const keys = /* @__PURE__ */ new Set();
       for (const p of batch.preconditions) {
-        const key = `${p.kind}:${p.id}`;
-        if (entities.has(key))
+        const key2 = `${p.kind}:${p.id}`;
+        if (entities.has(key2))
           ctx.addIssue({ code: "custom", message: "duplicate entity precondition" });
-        entities.add(key);
+        entities.add(key2);
       }
       for (const c of batch.commands) {
         if ("key" in c) {
@@ -25760,8 +25833,8 @@ var init_project_flow_contracts = __esm({
       selected: ArtifactRefSchema,
       rationale: external_exports2.string().trim().min(1).max(4e3)
     }).strict().superRefine((review, ctx) => {
-      const key = (artifact) => `${artifact.artifact_id}:${artifact.version_id}`;
-      if (new Set(review.alternatives.map(({ artifact }) => key(artifact))).size !== review.alternatives.length) {
+      const key2 = (artifact) => `${artifact.artifact_id}:${artifact.version_id}`;
+      if (new Set(review.alternatives.map(({ artifact }) => key2(artifact))).size !== review.alternatives.length) {
         ctx.addIssue({
           code: "custom",
           path: ["alternatives"],
@@ -25769,7 +25842,7 @@ var init_project_flow_contracts = __esm({
         });
       }
       const selected = review.alternatives.find(
-        ({ artifact }) => key(artifact) === key(review.selected)
+        ({ artifact }) => key2(artifact) === key2(review.selected)
       );
       if (!selected || Object.keys(review.selected).some(
         (field) => selected.artifact[field] !== review.selected[field]
@@ -25843,7 +25916,7 @@ var init_project_flow_contracts = __esm({
           if (identities.size !== value.design_alternatives.length || value.design_alternatives.some(
             (artifact) => !value.artifacts.some(
               (output) => Object.keys(artifact).every(
-                (key) => output[key] === artifact[key]
+                (key2) => output[key2] === artifact[key2]
               )
             )
           )) {
@@ -27227,10 +27300,10 @@ function companionRunDir() {
   return path10.join(os9.homedir(), ".config", "memlin", "run");
 }
 function deriveResolveId(input) {
-  const digest2 = crypto4.createHash("sha256").update("memlin.resolve.v2\0").update(JSON.stringify([input.accountId, input.host, input.sessionId ?? null, input.turnId])).digest().subarray(0, 16);
-  digest2[6] = digest2[6] & 15 | 80;
-  digest2[8] = digest2[8] & 63 | 128;
-  const hex = digest2.toString("hex");
+  const digest3 = crypto4.createHash("sha256").update("memlin.resolve.v2\0").update(JSON.stringify([input.accountId, input.host, input.sessionId ?? null, input.turnId])).digest().subarray(0, 16);
+  digest3[6] = digest3[6] & 15 | 80;
+  digest3[8] = digest3[8] & 63 | 128;
+  const hex = digest3.toString("hex");
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 function companionDisabled(env = process.env) {
@@ -27846,10 +27919,10 @@ import os from "node:os";
 import path2 from "node:path";
 var INITIAL_CONTEXT_GENERATION = "initial";
 function contextGenerationPath(identity) {
-  const key = createHash("sha256").update(JSON.stringify([identity.cwd, identity.host, identity.session_id ?? null])).digest("hex");
+  const key2 = createHash("sha256").update(JSON.stringify([identity.cwd, identity.host, identity.session_id ?? null])).digest("hex");
   return path2.join(
     process.env.MEMLIN_CONTEXT_GENERATION_DIR ?? path2.join(os.homedir(), ".config", "memlin", "context-generations"),
-    `${key}.json`
+    `${key2}.json`
   );
 }
 function readContextGeneration(identity) {
@@ -27881,12 +27954,12 @@ async function resetContextGeneration(identity) {
   }
   return generation;
 }
-function accessIdentity(key) {
-  return { cwd: key, host: "resolve-access-v1" };
+function accessIdentity(key2) {
+  return { cwd: key2, host: "resolve-access-v1" };
 }
 function readResolveAccess(scope) {
   if (!scope.sessionId) return void 0;
-  const key = createHash("sha256").update(JSON.stringify([
+  const key2 = createHash("sha256").update(JSON.stringify([
     scope.serviceUrl,
     scope.userId,
     scope.accountId,
@@ -27896,7 +27969,7 @@ function readResolveAccess(scope) {
     scope.host,
     scope.cwd
   ])).digest("hex");
-  return { key, generation: readContextGeneration(accessIdentity(key)) };
+  return { key: key2, generation: readContextGeneration(accessIdentity(key2)) };
 }
 function resolveAccessCurrent(access) {
   return access === void 0 || !!access && /^[a-f0-9]{64}$/.test(access.key) && !!access.generation && contextGenerationMatches(accessIdentity(access.key), access.generation);
@@ -28114,7 +28187,7 @@ async function captureGapSnapshot(scope, verifyMove) {
 }
 
 // packages/plugin-core/dist/automatic-capture.js
-import { createHash as createHash4 } from "node:crypto";
+import { createHash as createHash5 } from "node:crypto";
 import { promises as fs6 } from "node:fs";
 import os6 from "node:os";
 import path7 from "node:path";
@@ -28158,11 +28231,23 @@ function sessionIdFromTranscriptPath(p) {
 function object2(value) {
   return value && typeof value === "object" && !Array.isArray(value) ? value : null;
 }
+var sessionFields = ["sessionId", "session_id", "threadId", "thread_id", "conversationId", "conversation_id"];
+function conflictsWithSession(value, sessionId) {
+  const row = object2(value);
+  if (!sessionId || !row) return false;
+  return [row, object2(row.message), object2(row.payload)].some((part) => part && sessionFields.some((key2) => Object.hasOwn(part, key2) && part[key2] !== sessionId));
+}
+function privateContent(part) {
+  return !!(part?.is_private || part?.private || part?.read_only);
+}
+function conflictingOwnerMetadata(part, sessionId) {
+  return !!part && (isDelegatedHook(part) || part.harness_injected || part.source_tool_namespace || part.hook || part.isMeta || part.isCompactSummary || part.isVisibleInTranscriptOnly || part.isSynthetic || part.isAutomated || privateContent(part) || conflictsWithSession(part, sessionId));
+}
 var nativeInputFields = ["step_index", "source", "type", "status", "created_at", "content", "media"];
 var nativeInputMarker = /<\s*(?:\/\s*)?(?:USER_REQUEST|ADDITIONAL_METADATA|USER_SETTINGS_CHANGE)\b/iu;
 function enrichedAntigravityInput(row, line) {
   const fields = Object.keys(row);
-  if (fields.length !== (row.media === void 0 ? 6 : 7) || fields.some((key, i) => key !== nativeInputFields[i]) || !Number.isSafeInteger(row.step_index) || row.step_index < 0 || row.status !== "DONE" || typeof row.created_at !== "string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(row.created_at)) return null;
+  if (fields.length !== (row.media === void 0 ? 6 : 7) || fields.some((key2, i) => key2 !== nativeInputFields[i]) || !Number.isSafeInteger(row.step_index) || row.step_index < 0 || row.status !== "DONE" || typeof row.created_at !== "string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(row.created_at)) return null;
   const created = Date.parse(row.created_at);
   if (!Number.isFinite(created) || new Date(created).toISOString() !== row.created_at.slice(0, -1) + ".000Z")
     return null;
@@ -28197,7 +28282,7 @@ function antigravityInput(value, line, purpose) {
   if (row.type !== "USER_INPUT" || row.source !== "USER_EXPLICIT" || typeof row.content !== "string" || line.length > 128 * 1024) return null;
   if ("status" in row || "created_at" in row || "media" in row)
     return enrichedAntigravityInput(row, line);
-  if (Object.keys(row).some((key) => !["type", "source", "content", "step_index"].includes(key)) || (row.step_index !== void 0 || purpose === "checkpoint") && (!Number.isSafeInteger(row.step_index) || row.step_index < 0)) return null;
+  if (Object.keys(row).some((key2) => !["type", "source", "content", "step_index"].includes(key2)) || (row.step_index !== void 0 || purpose === "checkpoint") && (!Number.isSafeInteger(row.step_index) || row.step_index < 0)) return null;
   const fields = line.match(/"(?:[^"\\]|\\.)*"|:/g)?.filter((part) => part === ":").length;
   if (fields !== Object.keys(row).length) return null;
   const wrapped = (purpose === "prompt" ? /^<USER_REQUEST>([\s\S]+)<\/USER_REQUEST>$/u : /^<USER_REQUEST>\r?\n([\s\S]+)\r?\n<\/USER_REQUEST>$/u).exec(row.content);
@@ -28229,7 +28314,7 @@ function cursorCheckpointTurn(value) {
   if (!query || /<\/?(?:user_query|timestamp)\b/i.test(query)) return null;
   return { role: "user", content: query, ownerEvidence: true, phase: "unknown" };
 }
-function parseTranscriptTurn(value, includeHarnessMarker = false) {
+function parseTranscriptTurn(value, includeHarnessMarker = false, sessionId = null) {
   const row = object2(value);
   if (!row || row.isMeta || row.isCompactSummary || row.isVisibleInTranscriptOnly) return null;
   if (isDelegatedHook(row)) return null;
@@ -28260,7 +28345,8 @@ function parseTranscriptTurn(value, includeHarnessMarker = false) {
   if (message.phase != null && !["commentary", "partial_answer", "final_answer"].includes(message.phase))
     return blocked;
   const metadata = chatMetadata(message);
-  if (metadata === null) return blocked;
+  if (metadata === null || [row, message, metadata].some(privateContent)) return blocked;
+  if (!codex && role === "user" && [row, message, metadata].some((part) => conflictingOwnerMetadata(part, sessionId))) return blocked;
   const attribution = metadata?.content_item_metadata;
   if (attribution !== void 0 && (!Array.isArray(attribution) || !Array.isArray(message.content) || attribution.length !== message.content.length))
     return blocked;
@@ -28277,21 +28363,27 @@ function parseTranscriptTurn(value, includeHarnessMarker = false) {
     for (const [index, raw] of message.content.entries()) {
       const part = object2(raw);
       if (!part) continue;
+      const source = object2(attribution?.[index]);
+      const provenance = object2(source?.provenance);
+      if ([part, source, provenance].some(privateContent)) return blocked;
       if (!codex && role === "assistant" && part.type === "tool_use") {
         unknown2.push(part);
         continue;
       }
       const textType = codex ? role === "user" ? "input_text" : "output_text" : "text";
       if (part.type !== textType || typeof part.text !== "string") continue;
+      if (!codex && role === "user") {
+        if (provenance?.type !== void 0 && provenance.type !== "user" || [part, source, provenance].some((item) => conflictingOwnerMetadata(item, sessionId))) return blocked;
+      }
       const text2 = { type: "text", text: part.text };
       if (!codex || role === "assistant") {
         unknown2.push(text2);
         continue;
       }
-      const source = object2(attribution?.[index]);
-      const provenance = object2(source?.provenance)?.type;
-      if (provenance === "user") owned.push(text2);
-      else if ((provenance === void 0 || provenance === "unknown" || provenance === "user_configured") && source?.harness_injected !== true && !source?.source_tool_namespace)
+      if (provenance?.type === "user") {
+        if ([row, message, metadata, part, source, provenance].some((item) => conflictingOwnerMetadata(item, sessionId))) return blocked;
+        owned.push(text2);
+      } else if ((provenance?.type === void 0 || provenance.type === "unknown" || provenance.type === "user_configured") && source?.harness_injected !== true && !source?.source_tool_namespace)
         unknown2.push(text2);
     }
     if (codex && role === "user") ownerEvidence = owned.length > 0;
@@ -28522,11 +28614,97 @@ init_dist();
 
 // packages/plugin-core/dist/private-mode.js
 import { constants as fsConstants, promises as fs5 } from "node:fs";
-import { createHash as createHash3, randomUUID as randomUUID3 } from "node:crypto";
+import { createHash as createHash4, randomUUID as randomUUID3 } from "node:crypto";
 import { StringDecoder } from "node:string_decoder";
 import { isDeepStrictEqual as isDeepStrictEqual2 } from "node:util";
 import path6 from "node:path";
 import os5 from "node:os";
+
+// packages/plugin-core/dist/covered-identities.js
+import { createHash as createHash3 } from "node:crypto";
+var KEY_BYTES = 26;
+var SLOT_BYTES = 4096;
+var OVERLAP = KEY_BYTES + SLOT_BYTES;
+var MAX_IDS = 262144;
+var key = /^"(?:(?:u|\\u0075){2})?(?:i|\\u0069)(?:d|\\u0064)"$/;
+var whitespace = (b) => b === 32 || b === 9 || b === 13 || b === 10;
+var digest = (id) => createHash3("sha256").update(id).digest("hex");
+function coveredIdentities() {
+  const ids = /* @__PURE__ */ new Set();
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let uncertain = false;
+  let incomplete = false;
+  let carry = Buffer.alloc(0);
+  let resume = 0;
+  function scan(bytes, start) {
+    incomplete = false;
+    for (let i = bytes.indexOf(34, start); i >= 0; i = bytes.indexOf(34, i + 1)) {
+      if (bytes[i - 1] !== 100 && bytes[i - 1] !== 52) continue;
+      let colon = i + 1;
+      while (colon < bytes.length && whitespace(bytes[colon])) colon++;
+      if (colon < bytes.length && bytes[colon] !== 58) continue;
+      const open = bytes.lastIndexOf(34, i - 1);
+      if (open < 0 || bytes[open - 1] === 92 || i - open >= KEY_BYTES || !key.test(bytes.toString("latin1", open, i + 1))) continue;
+      const limit = Math.min(bytes.length, i + SLOT_BYTES);
+      if (colon - i >= SLOT_BYTES) throw Error();
+      if (colon === bytes.length) return i;
+      let first = colon + 1;
+      while (first < limit && whitespace(bytes[first])) first++;
+      if (first < limit && bytes[first] !== 34) {
+        const next = String.fromCharCode(bytes[first]);
+        if (!"-0123456789ntf{[".includes(next)) throw Error();
+        continue;
+      }
+      let last = first;
+      while ((last = bytes.indexOf(34, last + 1)) >= 0 && last < limit) {
+        let before = last - 1;
+        while (bytes[before] === 92) before--;
+        if ((last - 1 - before) % 2 === 0) break;
+      }
+      if (last < 0 || last >= limit) {
+        if (bytes.length - i >= SLOT_BYTES) throw Error();
+        incomplete = true;
+        return i;
+      }
+      const value = JSON.parse(decoder.decode(bytes.subarray(first, last + 1)));
+      if (value) ids.add(digest(value));
+      if (ids.size > MAX_IDS) throw Error();
+      i = last;
+    }
+    return bytes.length;
+  }
+  return {
+    consume(chunk) {
+      if (!chunk.length || uncertain) return;
+      try {
+        let bytes = chunk;
+        let start = 0;
+        if (carry.length) {
+          const joined = Buffer.concat([carry, chunk.subarray(0, OVERLAP)]);
+          if (chunk.length <= OVERLAP) {
+            bytes = joined;
+            start = resume;
+          } else {
+            start = scan(joined, resume) - carry.length;
+          }
+        }
+        const next = scan(bytes, start);
+        const keep = Math.max(0, next - KEY_BYTES);
+        carry = Buffer.from(bytes.subarray(keep));
+        resume = next - keep;
+      } catch {
+        uncertain = true;
+        carry = Buffer.alloc(0);
+      }
+    },
+    // Call after the covered range is complete. Uncertain is never absence.
+    possible(id) {
+      return uncertain || incomplete || ids.has(digest(id));
+    }
+  };
+}
+
+// packages/plugin-core/dist/private-mode.js
 init_atomic_rename();
 
 // packages/plugin-core/dist/state.js
@@ -28678,6 +28856,9 @@ async function acquireScopedDirectory(root, capture) {
     });
   };
 }
+function promptOrigin(file2, stat, end, nativeTurn, rowHash) {
+  return hash2(JSON.stringify(["prompt-v2", path5.resolve(file2), stat.dev, stat.ino, end, nativeTurn ?? null, rowHash]));
+}
 async function readState(strict = false) {
   try {
     const raw = await fs4.readFile(STATE_FILE, "utf8");
@@ -28749,6 +28930,10 @@ function getLastResolveForSession(state, sessionId, host) {
   if (!sessionId) return;
   const other = state.other_host_resolves?.[JSON.stringify([host, sessionId])];
   return other?.host === host && other.session_id === sessionId ? other : void 0;
+}
+function validResolveTime(entry) {
+  const start = entry.turn_started_at;
+  return Number.isSafeInteger(entry.resolved_at) && entry.resolved_at > 0 && entry.resolved_at <= Date.now() && (start === void 0 || Number.isSafeInteger(start) && start > 0 && start <= entry.resolved_at);
 }
 
 // packages/plugin-core/dist/private-mode.js
@@ -28943,9 +29128,12 @@ async function unchangedTranscript(handle, transcriptPath, before) {
 function sameTranscript(before, stat) {
   return stat.isFile() && stat.dev === before.dev && stat.ino === before.ino && stat.size === before.size && stat.mtimeMs === before.mtimeMs && stat.ctimeMs === before.ctimeMs;
 }
+function changedMetadataOnly(before, next) {
+  return next.isFile() && before.dev === next.dev && before.ino === next.ino && before.mode === next.mode && before.nlink === next.nlink && before.uid === next.uid && before.gid === next.gid && before.birthtimeMs === next.birthtimeMs && before.size === next.size && before.mtimeMs === next.mtimeMs && before.ctimeMs !== next.ctimeMs;
+}
 var HASH_CHUNK_BYTES = 1024 * 1024;
 async function fingerprintPrefix(handle, bytes, throughLineFeed, signal) {
-  const hash3 = createHash3("sha256");
+  const hash3 = createHash4("sha256");
   const decoder = new StringDecoder("utf8");
   const buffer = Buffer.alloc(Math.min(bytes, HASH_CHUNK_BYTES));
   let offset2 = 0;
@@ -28980,13 +29168,13 @@ async function restartCaptureFloor(file2, source, cursorStop) {
     const stat = await handle.stat();
     const bytes = source.bytes - 1;
     const lf = Buffer.alloc(1);
-    if (!stat.isFile() || !Number.isSafeInteger(bytes) || bytes <= 0 || (nativeCursor ? await cursorPrefixSize(handle, stat.size) : stat.size) !== source.bytes || source.transcript !== digest(path6.resolve(file2)) || !/^[a-f0-9]{64}$/.test(source.sha256) || (await handle.read(lf, 0, 1, bytes)).bytesRead !== 1 || lf[0] !== 10) throw new CaptureVerificationError();
+    if (!stat.isFile() || !Number.isSafeInteger(bytes) || bytes <= 0 || (nativeCursor ? await cursorPrefixSize(handle, stat.size) : stat.size) !== source.bytes || source.transcript !== digest2(path6.resolve(file2)) || !/^[a-f0-9]{64}$/.test(source.sha256) || (await handle.read(lf, 0, 1, bytes)).bytesRead !== 1 || lf[0] !== 10) throw new CaptureVerificationError();
     const prefix = await fingerprintPrefix(handle, bytes, source.sha256);
     if (!await unchangedTranscript(handle, file2, stat)) throw new CaptureVerificationError();
     const floor = { ...prefix, bytes, at: Date.now() };
     return {
       floor,
-      boundary: digest(JSON.stringify(floor)),
+      boundary: digest2(JSON.stringify(floor)),
       assertCurrent: captureFileGuard(file2, stat, source, nativeCursor ? cursorStop : void 0)
     };
   } finally {
@@ -28995,6 +29183,22 @@ async function restartCaptureFloor(file2, source, cursorStop) {
 }
 function verifiedFloorShape(floor) {
   return !!floor && Number.isSafeInteger(floor.chars) && (floor.chars ?? -1) >= 0 && Number.isSafeInteger(floor.bytes) && (floor.bytes ?? -1) >= 0 && typeof floor.sha256 === "string" && /^[a-f0-9]{64}$/.test(floor.sha256);
+}
+var codexRollout = /^rollout-\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-(.+)\.jsonl$/;
+function nativeTranscriptConflict(host, file2, session) {
+  if (!file2) return false;
+  const parts = file2.split(/[\\/]/);
+  const name = parts.at(-1);
+  const ag = antigravityTranscriptId(file2);
+  if (ag !== void 0) return host !== void 0 && host !== "antigravity" || !ag || ag !== session;
+  const rollout = codexRollout.exec(name);
+  if (rollout || /(?:^|[\\/])\.codex[\\/]sessions[\\/]/i.test(file2))
+    return host !== "codex" || !session || rollout?.[1] !== session;
+  if (/(?:^|[\\/])\.claude[\\/]projects[\\/]/i.test(file2))
+    return host !== "claude-code" || !session || name !== session + ".jsonl";
+  if (/(?:^|[\\/])agent-transcripts[\\/]/i.test(file2))
+    return host !== "cursor" || !session || parts.at(-2) !== session || name !== session + ".jsonl";
+  return false;
 }
 function isCursorTranscriptPath(file2) {
   return process.env.MEMLIN_HOST === "cursor" && /(?:^|[\\/])agent-transcripts[\\/]/.test(file2);
@@ -29073,7 +29277,7 @@ async function cursorReceiptCoversCompletion(file2, sessionId, stop, source, sig
     const handle = await fs5.open(file2, fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW);
     try {
       if (!await unchangedTranscript(handle, file2, snapshot)) return false;
-      const tail = await scanSuffix(handle, end, source.bytes, true, signal, void 0, () => {
+      const tail = await scanSuffix([source], sessionId, handle, end, source.bytes, true, signal, void 0, () => {
       });
       if (tail.owner || tail.completedEnd !== end || await currentCaptureBoundary(sessionId) !== source.boundary) return false;
     } finally {
@@ -29089,14 +29293,25 @@ var CaptureVerificationError = class extends Error {
     this.name = "CaptureVerificationError";
   }
 };
-var digest = (text2) => createHash3("sha256").update(text2).digest("hex");
+var MetadataRetry = class extends CaptureVerificationError {
+  constructor(snapshot, proof, deadline) {
+    super();
+    this.snapshot = snapshot;
+    this.proof = proof;
+    this.deadline = deadline;
+  }
+  snapshot;
+  proof;
+  deadline;
+};
+var digest2 = (text2) => createHash4("sha256").update(text2).digest("hex");
 async function sampleCaptureFloor(transcript) {
   const state = { sessions: {} };
   await raiseFloor(state, "sample", transcript, Date.now());
   return state.floors.sample;
 }
 function pendingPrivateFloors(sessionId) {
-  return path6.join(path6.dirname(stateFile()), "pending-private-floors", digest(sessionId));
+  return path6.join(path6.dirname(stateFile()), "pending-private-floors", digest2(sessionId));
 }
 async function captureFloor(sessionId) {
   try {
@@ -29119,7 +29334,7 @@ var independent = /* @__PURE__ */ new WeakMap();
 var hasIndependentReceipt = (identity) => !!identity && independent.has(identity);
 async function bindIndependentReceipt(identity, host, file2, boundary, receipt) {
   const { sessionId, accountId } = identity;
-  if (process.env.MEMLIN_HOST !== host || !hasCaptureFloor(boundary) || !receipt.event || receipt.bytes < 128 || receipt.boundary !== INITIAL_BOUNDARY || identity.captureBoundary !== INITIAL_BOUNDARY || receipt.transcript !== digest(path6.resolve(file2))) return false;
+  if (process.env.MEMLIN_HOST !== host || !hasCaptureFloor(boundary) || !receipt.event || receipt.bytes < 128 || receipt.boundary !== INITIAL_BOUNDARY || identity.captureBoundary !== INITIAL_BOUNDARY || receipt.transcript !== digest2(path6.resolve(file2))) return false;
   const alias = sessionIdFromTranscriptPath(file2);
   const snapshot = async () => {
     if (await currentCaptureBoundary(sessionId) !== boundary || (await readPrivateState()).floors?.[sessionId] !== void 0 || await captureLevel(sessionId, Date.now(), accountId) || alias && alias !== sessionId && (await captureFloor(alias) !== void 0 || await captureLevel(alias, Date.now(), accountId))) return null;
@@ -29130,12 +29345,15 @@ async function bindIndependentReceipt(identity, host, file2, boundary, receipt) 
   independent.set(identity, { sessionId, file: file2, receipt, current: async () => await snapshot() === baseline });
   return true;
 }
-async function checkLegacyAntigravityFloor(file2, sessionId, handle, floor, signal) {
-  const id = antigravityTranscriptId(file2);
-  if (id === void 0) return;
-  if (!id || sessionId !== id || hasCaptureGap("antigravity", "transcript") || await captureLevel("transcript") || await captureLevel(id))
+async function checkNativeAliasFloor(file2, sessionId, handle, floor, signal) {
+  const native = antigravityTranscriptId(file2);
+  const rollout = native === void 0 ? codexRollout.exec(path6.basename(file2)) : void 0;
+  if (native === void 0 && !rollout) return;
+  const id = rollout ? rollout[1] : native;
+  const alias = rollout ? path6.basename(file2, ".jsonl") : "transcript";
+  if (!id || sessionId !== id || hasCaptureGap(rollout ? "codex" : "antigravity", alias) || await captureLevel(alias) || await captureLevel(id))
     throw new CaptureVerificationError();
-  const legacy = await captureFloor("transcript");
+  const legacy = await captureFloor(alias);
   if (legacy === void 0) return;
   if (!verifiedFloorShape(legacy) || !floor || !verifiedFloorShape(floor) || floor.bytes < legacy.bytes)
     throw new CaptureVerificationError();
@@ -29152,26 +29370,26 @@ async function currentCaptureBoundary(sessionId, identity) {
   const floor = await checkpointFloor(sessionId, identity);
   if (floor !== void 0 && !verifiedFloorShape(floor))
     throw new Error("Unverified privacy floor");
-  return digest(JSON.stringify(floor ?? null));
+  return digest2(JSON.stringify(floor ?? null));
 }
-var INITIAL_BOUNDARY = digest(JSON.stringify(null));
+var INITIAL_BOUNDARY = digest2(JSON.stringify(null));
 function hasCaptureFloor(boundary) {
   return boundary != null && boundary !== INITIAL_BOUNDARY;
 }
 function needsFreshCheckpoint(boundary, receipt) {
   return receipt ? receipt.source.boundary !== boundary : hasCaptureFloor(boundary);
 }
-async function verifyPrefixes(handle, transcriptPath, size, floor, sources, includeCurrent, signal, suffix) {
+async function verifyPrefixes(handle, transcriptPath, size, floor, sources, includeCurrent, signal, suffix, index) {
   signal?.throwIfAborted();
   if (!Number.isSafeInteger(size) || size <= 0 || (floor?.bytes ?? 0) > size)
     throw new Error("Invalid transcript size");
-  const transcript = digest(path6.resolve(transcriptPath));
-  const boundary = digest(JSON.stringify(floor ?? null));
+  const transcript = digest2(path6.resolve(transcriptPath));
+  const boundary = digest2(JSON.stringify(floor ?? null));
   for (const source of sources) {
     if (source.transcript !== transcript || source.boundary !== boundary || !Number.isSafeInteger(source.bytes) || source.bytes <= (floor?.bytes ?? 0) || source.bytes > size)
       throw new Error("Unverified transcript identity");
   }
-  const hash3 = createHash3("sha256");
+  const hash3 = createHash4("sha256");
   const buffer = Buffer.alloc(Math.min(size, HASH_CHUNK_BYTES));
   let offset2 = 0;
   const points = [...floor ? [floor] : [], ...sources].sort((a, b) => a.bytes - b.bytes);
@@ -29187,6 +29405,8 @@ async function verifyPrefixes(handle, transcriptPath, size, floor, sources, incl
       if (!bytesRead) throw new Error("Incomplete transcript prefix");
       const chunk = buffer.subarray(0, bytesRead);
       hash3.update(chunk);
+      if (index && offset2 >= (floor?.bytes ?? 0) && offset2 < index.end)
+        index.ids.consume(chunk);
       if (suffix && offset2 >= suffix.start) suffix.consume(chunk, offset2);
       offset2 += bytesRead;
     }
@@ -29205,11 +29425,11 @@ async function verifyMovedCapture(file2, sessionId, boundary, markers, prior, si
 }
 async function verifyStandingPrefixes(file2, sessionId, boundary, markers, prior, signal, sealed = []) {
   const floor = await captureFloor(sessionId);
-  if (!floor || !verifiedFloorShape(floor) || digest(JSON.stringify(floor)) !== boundary || !markers.length) throw new CaptureVerificationError();
+  if (!floor || !verifiedFloorShape(floor) || digest2(JSON.stringify(floor)) !== boundary || !markers.length) throw new CaptureVerificationError();
   return guardPrefixes(file2, floor, markers, prior, signal, sealed);
 }
 async function guardPrefixes(file2, floor, markers, prior, signal, sealed) {
-  const transcript = digest(path6.resolve(file2));
+  const transcript = digest2(path6.resolve(file2));
   const asSource = (candidate2) => {
     const point = candidate2;
     if (!verifiedFloorShape(point) || !point.bytes || point.bytes > floor.bytes)
@@ -29258,8 +29478,65 @@ var ActiveOwnerTurnError = class extends CaptureVerificationError {
     return this.#evidence;
   }
 };
-function turnScanner(cursor, allowed, signal, currentPrompt, select) {
+var OWNER_HISTORY_LIMIT = 384;
+function ownerHistory(sources, covered) {
+  const known = /* @__PURE__ */ new Map();
+  const incoming = /* @__PURE__ */ new Map();
+  for (const source of [...sources].sort((a, b) => a.bytes - b.bytes)) {
+    for (const record2 of source.ownerHistory ?? []) {
+      if (!/^[a-f0-9]{64}$/.test(record2)) throw new CaptureVerificationError();
+      const id = record2.slice(0, 32);
+      if (known.has(id) && known.get(id) !== record2) throw new CaptureVerificationError();
+      known.set(id, record2);
+    }
+  }
+  return {
+    replay(turn, at2) {
+      if (!turn.ownerEvidence || !turn.id) return false;
+      const id = digest2(turn.id).slice(0, 32);
+      const signature = id + digest2(JSON.stringify(turn.content)).slice(0, 32);
+      const existing = known.get(id);
+      if (existing && signature !== existing) throw new CaptureVerificationError();
+      if (existing) return true;
+      if (covered?.possible(turn.id)) throw new CaptureVerificationError();
+      incoming.set(id, { at: at2, signature });
+      return false;
+    },
+    snapshot() {
+      const next = [...incoming.values()].sort((a, b) => a.at - b.at).map((row) => row.signature);
+      const records = [...known.values(), ...next].slice(-OWNER_HISTORY_LIMIT);
+      return records.length ? { ownerHistory: records } : {};
+    }
+  };
+}
+function turnIdentityGuard() {
+  const seen = /* @__PURE__ */ new Map();
+  let adjacentOwner;
+  let ownerPosition = 0;
+  return (turn) => {
+    const prior = adjacentOwner;
+    const key2 = turn.id ? digest2(turn.id) : void 0;
+    if (turn.role === "user") {
+      if (turn.ownerEvidence && (!key2 || key2 !== prior)) ownerPosition++;
+      adjacentOwner = key2;
+    } else if (turn.phase !== "commentary") adjacentOwner = void 0;
+    if (!key2) return;
+    const signature = turn.role === "assistant" ? "assistant-" + ownerPosition : digest2(JSON.stringify(turn.content));
+    const existing = seen.get(key2);
+    if (existing !== void 0) {
+      if (existing !== signature || turn.role === "user" && prior !== key2)
+        throw new CaptureVerificationError();
+      return;
+    }
+    if (seen.size >= 65536) throw new CaptureVerificationError();
+    seen.set(key2, signature);
+  };
+}
+function turnScanner(prior, sessionId, cursor, allowed, signal, currentPrompt, select, ids) {
   const antigravity = !cursor && process.env.MEMLIN_HOST === "antigravity";
+  const verifyTurnId = turnIdentityGuard();
+  const history = ownerHistory(prior, ids);
+  let replay = false;
   let nativeInput = false;
   let owner = false;
   let matched = false;
@@ -29290,9 +29567,21 @@ function turnScanner(cursor, allowed, signal, currentPrompt, select) {
         return;
       }
     }
-    const turn = cursor ? cursorCheckpointTurn(row) : parseTranscriptTurn(row, true);
+    const turn = cursor ? cursorCheckpointTurn(row) : parseTranscriptTurn(row, true, sessionId);
     if (cursor && (!turn || JSON.stringify(row) !== line)) throw new CaptureVerificationError();
     if (!turn) return;
+    if ((turn.ownerEvidence || turn.role === "assistant") && conflictsWithSession(row, sessionId))
+      throw new CaptureVerificationError();
+    verifyTurnId(turn);
+    if (turn.ownerEvidence && history.replay(turn, start)) {
+      if (owner) throw new CaptureVerificationError();
+      replay = true;
+    } else if (replay) {
+      if (turn.role === "user") throw new CaptureVerificationError();
+      if (turn.phase !== "commentary") replay = false;
+      return;
+    }
+    if (replay) return;
     if (cursor) select?.(line, start, { ...turn });
     else select?.(line, start);
     if (turn.harnessOnly) return;
@@ -29318,12 +29607,15 @@ function turnScanner(cursor, allowed, signal, currentPrompt, select) {
   }
   return {
     accept,
-    result: () => ({
-      completedEnd,
-      nativeInput,
-      owner: nativeInput || owner && !matched,
-      messages: chars <= 32e3 ? messages : []
-    })
+    result: () => {
+      if (replay) throw new CaptureVerificationError();
+      return {
+        completedEnd,
+        nativeInput,
+        owner: nativeInput || owner && !matched,
+        messages: chars <= 32e3 ? messages : []
+      };
+    }
   };
 }
 async function onlyLeadingSnapshots(handle, start, end, signal) {
@@ -29352,11 +29644,11 @@ async function onlyLeadingSnapshots(handle, start, end, signal) {
     return false;
   }
 }
-async function suffixReader(handle, size, start, cursor, signal, currentPrompt, select) {
+async function suffixReader(prior, sessionId, handle, size, start, cursor, signal, currentPrompt, select, ids) {
   if (!Number.isSafeInteger(size) || !Number.isSafeInteger(start) || size < start || start <= 0 || !signal)
     throw new CaptureVerificationError();
   signal?.throwIfAborted();
-  const scanner = turnScanner(cursor, select ? 1 : 0, signal, currentPrompt, select);
+  const scanner = turnScanner(prior, sessionId, cursor, select ? 1 : 0, signal, currentPrompt, select, ids);
   if (size > start) {
     const boundary = Buffer.alloc(2);
     if ((await handle.read(boundary, 0, 2, start - 1)).bytesRead !== 2 || boundary[0] !== 10 && boundary[1] !== 10) throw new CaptureVerificationError();
@@ -29394,8 +29686,8 @@ async function suffixReader(handle, size, start, cursor, signal, currentPrompt, 
   }
   return { start, consume, result };
 }
-async function scanSuffix(handle, size, start, cursor, signal, currentPrompt, select) {
-  const reader = await suffixReader(handle, size, start, cursor, signal, currentPrompt, select);
+async function scanSuffix(prior, sessionId, handle, size, start, cursor, signal, currentPrompt, select, ids) {
+  const reader = await suffixReader(prior, sessionId, handle, size, start, cursor, signal, currentPrompt, select, ids);
   const block = Buffer.alloc(Math.min(HASH_CHUNK_BYTES, size - start));
   for (let offset2 = start; offset2 < size; ) {
     signal?.throwIfAborted();
@@ -29408,6 +29700,8 @@ async function scanSuffix(handle, size, start, cursor, signal, currentPrompt, se
 }
 async function verifyCaptureSources(transcriptPath, sessionId, sources, signal, cwd, beforeResolve, currentPrompt, nativeIdentity, openTurn) {
   if (beforeResolve) signal = turnReadSignal(signal);
+  if (nativeTranscriptConflict(process.env.MEMLIN_HOST, transcriptPath, sessionId))
+    throw new CaptureVerificationError();
   const cursor = isCursorTranscriptPath(transcriptPath);
   if (cursor) await verifyCursorPath(transcriptPath, sessionId, cwd);
   if (!sources.length) throw new Error("Missing recovery source");
@@ -29418,16 +29712,21 @@ async function verifyCaptureSources(transcriptPath, sessionId, sources, signal, 
   const inspect = async (stat, earlier) => {
     signal?.throwIfAborted();
     if (!stat.isFile()) throw new Error("Invalid recovery transcript");
-    await checkLegacyAntigravityFloor(transcriptPath, sessionId, handle, floor, signal);
+    await checkNativeAliasFloor(transcriptPath, sessionId, handle, floor, signal);
     const checks = openTurn ? [...sources, openTurn] : sources;
     const covered = Math.max(...sources.map((source) => source.bytes));
+    const ids = beforeResolve && !cursor && stat.size > covered ? coveredIdentities() : void 0;
     const reader = beforeResolve ? await suffixReader(
+      sources,
+      sessionId,
       handle,
       stat.size,
       covered,
       cursor,
       signal,
-      beforeResolve === "prompt" ? currentPrompt : void 0
+      beforeResolve === "prompt" ? currentPrompt : void 0,
+      void 0,
+      ids
     ) : void 0;
     const verified = await verifyPrefixes(
       handle,
@@ -29437,7 +29736,8 @@ async function verifyCaptureSources(transcriptPath, sessionId, sources, signal, 
       earlier ? [...checks, earlier] : checks,
       !!beforeResolve,
       signal,
-      reader
+      reader,
+      ids && { end: covered, ids }
     );
     const suffix = reader?.result();
     let missed;
@@ -29452,14 +29752,15 @@ async function verifyCaptureSources(transcriptPath, sessionId, sources, signal, 
       if (bytesRead !== tail.length || !tail.equals(next) && !tail.equals(cursorFooter.subarray(1)))
         throw new CaptureVerificationError();
     }
-    await checkLegacyAntigravityFloor(transcriptPath, sessionId, handle, floor, signal);
+    await checkNativeAliasFloor(transcriptPath, sessionId, handle, floor, signal);
     if (await currentCaptureBoundary(sessionId, nativeIdentity) !== sources[0].boundary)
       throw new Error("Recovery transcript changed");
     signal?.throwIfAborted();
     if (!await unchangedTranscript(handle, transcriptPath, stat)) {
-      if (beforeResolve && !earlier && !cursor && !missed && !hasIndependentReceipt(nativeIdentity)) {
+      if (beforeResolve && !earlier && !cursor && !hasIndependentReceipt(nativeIdentity)) {
         const next = await handle.stat();
-        if (next.size > stat.size && next.size - stat.size <= TRANSCRIPT_SCAN_BYTES && next.dev === stat.dev && next.ino === stat.ino && await unchangedTranscript(handle, transcriptPath, next))
+        const append = !missed && next.size > stat.size && next.size - stat.size <= TRANSCRIPT_SCAN_BYTES && next.dev === stat.dev && next.ino === stat.ino;
+        if ((append || changedMetadataOnly(stat, next)) && await unchangedTranscript(handle, transcriptPath, next))
           return inspect(next, verified);
       }
       throw new Error("Recovery transcript changed");
@@ -29484,6 +29785,8 @@ async function readCaptureTranscriptTail(transcriptPath, sessionId, maxBytes, re
   try {
     verification?.signal?.throwIfAborted();
     if (!Number.isSafeInteger(maxBytes) || maxBytes <= 0) throw new CaptureVerificationError();
+    if (verification && nativeTranscriptConflict(process.env.MEMLIN_HOST, transcriptPath, sessionId))
+      throw new CaptureVerificationError();
     const cursor = isCursorTranscriptPath(transcriptPath);
     if (cursor) {
       const stop = verification?.cursorStop;
@@ -29505,7 +29808,7 @@ async function readCaptureTranscriptTail(transcriptPath, sessionId, maxBytes, re
     const stat = await handle.stat();
     if (!stat.isFile() || stat.size <= 0 || rejectOversize && stat.size > maxBytes)
       throw new CaptureVerificationError();
-    await checkLegacyAntigravityFloor(transcriptPath, sessionId, handle, floor, verification?.signal);
+    await checkNativeAliasFloor(transcriptPath, sessionId, handle, floor, verification?.signal);
     if (!verification && floor && (stat.size < floor.bytes || (await fingerprintPrefix(handle, floor.bytes)).sha256 !== floor.sha256))
       return unverifiableCaptureBoundary();
     const size = cursor ? await cursorPrefixSize(handle, stat.size) : stat.size;
@@ -29513,18 +29816,25 @@ async function readCaptureTranscriptTail(transcriptPath, sessionId, maxBytes, re
     if (completed && (!cursor || size === stat.size || !await unchangedTranscript(handle, transcriptPath, completed)))
       throw new CaptureVerificationError();
     const covered = Math.max(0, ...verification?.previous.map((p) => p.bytes) ?? []);
-    const readSignal = verification && selectRecord && !verification.after && covered ? turnReadSignal(verification.signal) : verification?.signal;
+    const retry = verification?.retryProof;
+    if (retry && !sameTranscript(retry.snapshot, stat)) throw new CaptureVerificationError();
+    const readSignal = retry?.deadline ?? (verification && selectRecord && !verification.after && covered ? turnReadSignal(verification.signal) : verification?.signal);
     let source;
+    const ids = verification && selectRecord && !cursor && covered && size > covered ? coveredIdentities() : void 0;
     if (verification) {
+      const proofs = verification.openTurn ? [...verification.previous, verification.openTurn] : verification.previous;
       source = await verifyPrefixes(
         handle,
         transcriptPath,
         size,
         floor,
-        verification.openTurn ? [...verification.previous, verification.openTurn] : verification.previous,
+        retry ? [...proofs, retry.proof] : proofs,
         true,
-        readSignal
+        readSignal,
+        void 0,
+        ids && { end: covered, ids }
       );
+      if (ids) verification.checkedIds?.(ids);
     }
     const scanBytes = selectRecord ? TRANSCRIPT_SCAN_BYTES : maxBytes;
     const range = verification?.range;
@@ -29548,12 +29858,12 @@ async function readCaptureTranscriptTail(transcriptPath, sessionId, maxBytes, re
         if (retained > maxBytes) throw new CaptureVerificationError();
         selected.push(text2);
       };
-      await scanSuffix(handle, end, covered, cursor, readSignal, void 0, retain);
+      await scanSuffix(verification.previous, sessionId, handle, end, covered, cursor, readSignal, void 0, retain, ids);
       raw = selected.join("\n");
     } else {
       if (verification && selectRecord && !after && covered)
-        await scanSuffix(handle, end, covered, cursor, readSignal, void 0, () => {
-        });
+        await scanSuffix(verification.previous, sessionId, handle, end, covered, cursor, readSignal, void 0, () => {
+        }, ids);
       const offset2 = range?.start ?? Math.max(floor?.bytes ?? 0, after?.bytes ?? 0, end - scanBytes);
       let startsMidRecord = false;
       if (offset2 > 0) {
@@ -29591,8 +29901,15 @@ async function readCaptureTranscriptTail(transcriptPath, sessionId, maxBytes, re
       const decoder = new TextDecoder("utf-8", { fatal: !!verification, ignoreBOM: true });
       raw = selectRecord ? selectedRecordTail(records, offset2 + start, maxBytes, decoder, selectRecord, verification?.clipped) : decoder.decode(records);
     }
-    await checkLegacyAntigravityFloor(transcriptPath, sessionId, handle, floor, verification?.signal);
-    if (source && sessionId && await currentCaptureBoundary(sessionId, verification?.nativeIdentity) !== source.boundary || !await unchangedTranscript(handle, transcriptPath, stat)) {
+    await checkNativeAliasFloor(transcriptPath, sessionId, handle, floor, verification?.signal);
+    if (source && sessionId && await currentCaptureBoundary(sessionId, verification?.nativeIdentity) !== source.boundary)
+      throw new CaptureVerificationError();
+    if (!await unchangedTranscript(handle, transcriptPath, stat)) {
+      if (verification && source && sessionId && readSignal && selectRecord && covered && !retry && !after && !cursor && !hasIndependentReceipt(verification.nativeIdentity)) {
+        const next = await handle.stat();
+        if (changedMetadataOnly(stat, next) && await unchangedTranscript(handle, transcriptPath, next))
+          throw new MetadataRetry(next, source, readSignal);
+      }
       if (verification) throw new CaptureVerificationError();
       return "";
     }
@@ -29606,9 +29923,13 @@ async function readCaptureTranscriptTail(transcriptPath, sessionId, maxBytes, re
       );
     if (source && verification?.guardRestartFile)
       verification.guardRestartFile(captureFileGuard(transcriptPath, stat, source));
-    if (source) verification.captured(source);
+    if (source) {
+      verification.observedFile?.({ dev: stat.dev, ino: stat.ino });
+      verification.captured(source);
+    }
     return raw;
-  } catch {
+  } catch (error40) {
+    if (error40 instanceof MetadataRetry) throw error40;
     if (verification) throw new CaptureVerificationError();
     return null;
   } finally {
@@ -29676,7 +29997,7 @@ function marker(scope) {
   if (!/^https?:$/.test(service.protocol) || service.username || service.password || service.search || service.hash)
     throw new Error("Unverified service");
   const canonical = (id2) => /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id2) ? id2.toLowerCase() : id2;
-  const id = createHash4("sha256").update(
+  const id = createHash5("sha256").update(
     JSON.stringify([
       service.href.replace(/\/+$/, ""),
       canonical(userId),
@@ -29788,7 +30109,7 @@ init_dist();
 import { promises as fs12 } from "node:fs";
 import os15 from "node:os";
 import path15 from "node:path";
-import { createHash as createHash5, randomUUID as randomUUID8 } from "node:crypto";
+import { createHash as createHash6, randomUUID as randomUUID8 } from "node:crypto";
 
 // packages/plugin-core/dist/client.js
 import { promises as fs11 } from "node:fs";
@@ -30326,7 +30647,7 @@ function agentDevice() {
 var cachedAgentVersion = null;
 function agentVersion() {
   if (cachedAgentVersion) return cachedAgentVersion;
-  cachedAgentVersion = "0.2.134";
+  cachedAgentVersion = "0.2.135";
   return cachedAgentVersion;
 }
 function agentCapabilities() {
@@ -31539,6 +31860,21 @@ var MemlinApiClient = class {
       beforeAutomaticPost: opts.beforeAutomaticPost
     });
   }
+  /** A separate wire shape keeps an older server from treating an unattributed
+   * correction as a regular proposal, which can be promoted automatically. */
+  async proposeUnlinkedCorrection(input, opts) {
+    const { user_message, agent_message, session_id, project_id, cwd, git_branch, git_remote } = input;
+    if (!project_id || !isRawCheckpointSessionId(session_id) || !cwd || !opts?.accountId || !opts.beforeAutomaticPost || !isUnlinkedOwnerCorrection(user_message, agent_message))
+      return { ok: false, proposed: 0 };
+    return this.request("POST", "/memory/propose", {
+      session_id,
+      project_id,
+      cwd,
+      git_branch,
+      git_remote,
+      owner_correction: { user_message, agent_message }
+    }, { accountId: opts.accountId, beforeAutomaticPost: opts.beforeAutomaticPost });
+  }
   /** Bounded owner-quote selection; never writes approvals or workflow state. */
   async captureSessionContext(input, opts = {}) {
     return this.request("POST", "/scribe/session-context", input, opts);
@@ -31664,8 +32000,8 @@ var MemlinApiClient = class {
       results.push(...groupResults);
       if (groupResults.some((result) => result.skipped)) break;
     }
-    const sum = (key) => results.reduce((total, result) => {
-      const value = result[key];
+    const sum = (key2) => results.reduce((total, result) => {
+      const value = result[key2];
       return total + (typeof value === "number" ? value : 0);
     }, 0);
     const refused = results.find((result) => result.skipped);
@@ -31808,13 +32144,13 @@ var MemlinApiClient = class {
     });
   }
   /** GET /feeds/{key} — one update feed (memlin.feed.v1), snapshot-only. */
-  async getFeed(key, opts = {}) {
+  async getFeed(key2, opts = {}) {
     const qs = new URLSearchParams();
     if (opts.project) qs.set("project", opts.project);
     if (opts.severity) qs.set("severity", opts.severity);
     if (opts.limit) qs.set("limit", String(opts.limit));
     const query = qs.toString();
-    const path32 = `/feeds/${encodeURIComponent(key)}${query ? `?${query}` : ""}`;
+    const path32 = `/feeds/${encodeURIComponent(key2)}${query ? `?${query}` : ""}`;
     return this.request("GET", path32, void 0, {
       accountId: opts.accountId,
       maxRetries: opts.maxRetries,
@@ -32038,8 +32374,8 @@ init_companion_client();
 function remoteHookEventId(input, phase) {
   const invocation = phase === "tool" ? input.tool_use_id ?? input.tool_call_id : phase === "prompt" ? input.turn_id : void 0;
   if (!invocation) return randomUUID8();
-  const digest2 = createHash5("sha256").update(JSON.stringify([input.session_id, phase, invocation])).digest("hex");
-  return `${digest2.slice(0, 8)}-${digest2.slice(8, 12)}-4${digest2.slice(13, 16)}-8${digest2.slice(17, 20)}-${digest2.slice(20, 32)}`;
+  const digest3 = createHash6("sha256").update(JSON.stringify([input.session_id, phase, invocation])).digest("hex");
+  return `${digest3.slice(0, 8)}-${digest3.slice(8, 12)}-4${digest3.slice(13, 16)}-8${digest3.slice(17, 20)}-${digest3.slice(20, 32)}`;
 }
 async function remoteHookRootAllowed(cwd, settingsPath = path15.join(os15.homedir(), ".config/memlin/remote-control.json")) {
   try {
@@ -32149,25 +32485,25 @@ function startLightWorker(cwd, payload) {
 init_dist();
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { createHash as createHash8, randomUUID as randomUUID12 } from "node:crypto";
+import { createHash as createHash9, randomUUID as randomUUID12 } from "node:crypto";
 import { promises as fs20, constants as fsConstants3 } from "node:fs";
 
 // packages/plugin-core/dist/checkpoint-journal.js
 init_dist();
 import { constants as constants4, promises as fs13 } from "node:fs";
-import { createHash as createHash6, randomUUID as randomUUID9 } from "node:crypto";
+import { createHash as createHash7, randomUUID as randomUUID9 } from "node:crypto";
 import os16 from "node:os";
 import path17 from "node:path";
 init_atomic_rename();
 function stable(value) {
   if (Array.isArray(value)) return `[${value.map(stable).join(",")}]`;
   if (value && typeof value === "object") {
-    return `{${Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([key, item]) => `${JSON.stringify(key)}:${stable(item)}`).join(",")}}`;
+    return `{${Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([key2, item]) => `${JSON.stringify(key2)}:${stable(item)}`).join(",")}}`;
   }
   return JSON.stringify(value) ?? "null";
 }
 function checkpointFingerprint(value) {
-  return createHash6("sha256").update(stable(value)).digest("hex");
+  return createHash7("sha256").update(stable(value)).digest("hex");
 }
 var CheckpointRecoveryConflict = class extends Error {
   constructor() {
@@ -32236,7 +32572,7 @@ var CheckpointJournal = class {
   validate(request, before) {
     const selector = this.identity.checkpointId ?? this.identity.sessionId;
     if (!request || typeof request !== "object" || Array.isArray(request) || request.kind !== "memory" || request.scope !== (this.identity.projectId ? "project" : "team") || request.project_id !== this.identity.projectId || request.path !== `sessions/${selector}/working.md` || !Number.isSafeInteger(request.expected_version) || request.expected_version < 0 || (request.expected_version === 0 ? request.document_id !== null || before !== null : typeof request.document_id !== "string" || !request.document_id || typeof before !== "string" || !/^[a-f0-9]{64}$/.test(before)) || typeof request.title !== "string" || request.title.length > 160 || typeof request.content !== "string" || request.content.length > 2400 || request.commit_message !== "session working memory" || request.metadata?.memory_type !== "working" || request.metadata.session_id !== selector || Object.keys(request).some(
-      (key) => ![
+      (key2) => ![
         "document_id",
         "expected_version",
         "scope",
@@ -32247,9 +32583,9 @@ var CheckpointJournal = class {
         "commit_message",
         "project_id",
         "metadata"
-      ].includes(key)
+      ].includes(key2)
     ) || Object.keys(request.metadata).some(
-      (key) => !["memory_type", "session_id", "custom"].includes(key)
+      (key2) => !["memory_type", "session_id", "custom"].includes(key2)
     )) {
       throw new Error("Invalid checkpoint journal operation");
     }
@@ -32347,11 +32683,11 @@ function restoreOwnerMessages(joined, lengths) {
 }
 function validPrefix(value) {
   return value && ["transcript", "boundary", "sha256"].every(
-    (key) => typeof value[key] === "string" && /^[a-f0-9]{64}$/.test(value[key])
+    (key2) => typeof value[key2] === "string" && /^[a-f0-9]{64}$/.test(value[key2])
   ) && Number.isSafeInteger(value.bytes) && value.bytes > 0;
 }
 function validSource(value) {
-  return validPrefix(value) && typeof value.event === "string" && /^[a-f0-9]{64}$/.test(value.event) && (value.ownerStart === void 0 || value.ownerStart === null || Number.isSafeInteger(value.ownerStart) && value.ownerStart >= 0 && value.ownerStart < value.bytes);
+  return validPrefix(value) && typeof value.event === "string" && /^[a-f0-9]{64}$/.test(value.event) && (value.ownerHistory === void 0 || Array.isArray(value.ownerHistory) && value.ownerHistory.length <= OWNER_HISTORY_LIMIT && value.ownerHistory.every((item) => typeof item === "string" && /^[a-f0-9]{64}$/.test(item))) && (value.ownerStart === void 0 || value.ownerStart === null || Number.isSafeInteger(value.ownerStart) && value.ownerStart >= 0 && value.ownerStart < value.bytes);
 }
 function validVersion(value) {
   return value && typeof value.documentId === "string" && value.documentId.length > 0 && Number.isSafeInteger(value.version) && value.version > 0;
@@ -32414,7 +32750,7 @@ var CheckpointInputJournal = class extends CheckpointJournal {
   async beginRead(file2, receipt) {
     const source = receipt.source;
     const { transcript, boundary, bytes, sha256 } = source;
-    if (receipt.uncertain || !validSource(source) || boundary !== this.identity.captureBoundary || transcript !== createHash6("sha256").update(path17.resolve(file2)).digest("hex"))
+    if (receipt.uncertain || !validSource(source) || boundary !== this.identity.captureBoundary || transcript !== createHash7("sha256").update(path17.resolve(file2)).digest("hex"))
       throw new CheckpointRecoveryConflict();
     const release = await this.lockOpenTurn(AbortSignal.timeout(150));
     const target = path17.join(this.directory, "read-guard");
@@ -32900,7 +33236,7 @@ async function selectNativeCheckpointIdentity(base, host, transcriptPath, signal
       throw new CheckpointRecoveryConflict();
   } else {
     if (conflict) {
-      if (held || !receipt || createHash6("sha256").update(path17.resolve(transcriptPath)).digest("hex") === receipt.source.transcript) throw new CheckpointRecoveryConflict();
+      if (held || !receipt || createHash7("sha256").update(path17.resolve(transcriptPath)).digest("hex") === receipt.source.transcript) throw new CheckpointRecoveryConflict();
       return scoped;
     }
     const sources = pending.map(({ source }) => source);
@@ -34366,16 +34702,16 @@ pp$8.parseClassElementName = function(element) {
   }
 };
 pp$8.parseClassMethod = function(method, isGenerator, isAsync2, allowsDirectSuper) {
-  var key = method.key;
+  var key2 = method.key;
   if (method.kind === "constructor") {
     if (isGenerator) {
-      this.raise(key.start, "Constructor can't be a generator");
+      this.raise(key2.start, "Constructor can't be a generator");
     }
     if (isAsync2) {
-      this.raise(key.start, "Constructor can't be an async method");
+      this.raise(key2.start, "Constructor can't be an async method");
     }
   } else if (method.static && checkKeyName(method, "prototype")) {
-    this.raise(key.start, "Classes may not have a static property named prototype");
+    this.raise(key2.start, "Classes may not have a static property named prototype");
   }
   var value = method.value = this.parseMethod(isGenerator, isAsync2, allowsDirectSuper);
   if (method.kind === "get" && value.params.length !== 0) {
@@ -34479,8 +34815,8 @@ function isPrivateNameConflicted(privateNameMap, element) {
 }
 function checkKeyName(node, name) {
   var computed = node.computed;
-  var key = node.key;
-  return !computed && (key.type === "Identifier" && key.name === name || key.type === "Literal" && key.value === name);
+  var key2 = node.key;
+  return !computed && (key2.type === "Identifier" && key2.name === name || key2.type === "Literal" && key2.value === name);
 }
 pp$8.parseExportAllDeclaration = function(node, exports2) {
   if (this.options.ecmaVersion >= 11) {
@@ -35163,14 +35499,14 @@ pp$5.checkPropClash = function(prop, propHash, refDestructuringErrors) {
   if (this.options.ecmaVersion >= 6 && (prop.computed || prop.method || prop.shorthand)) {
     return;
   }
-  var key = prop.key;
+  var key2 = prop.key;
   var name;
-  switch (key.type) {
+  switch (key2.type) {
     case "Identifier":
-      name = key.name;
+      name = key2.name;
       break;
     case "Literal":
-      name = String(key.value);
+      name = String(key2.value);
       break;
     default:
       return;
@@ -35181,10 +35517,10 @@ pp$5.checkPropClash = function(prop, propHash, refDestructuringErrors) {
       if (propHash.proto) {
         if (refDestructuringErrors) {
           if (refDestructuringErrors.doubleProto < 0) {
-            refDestructuringErrors.doubleProto = key.start;
+            refDestructuringErrors.doubleProto = key2.start;
           }
         } else {
-          this.raiseRecoverable(key.start, "Redefinition of __proto__ property");
+          this.raiseRecoverable(key2.start, "Redefinition of __proto__ property");
         }
       }
       propHash.proto = true;
@@ -35201,7 +35537,7 @@ pp$5.checkPropClash = function(prop, propHash, refDestructuringErrors) {
       redefinition = other.init || other[kind];
     }
     if (redefinition) {
-      this.raiseRecoverable(key.start, "Redefinition of property");
+      this.raiseRecoverable(key2.start, "Redefinition of property");
     }
   } else {
     other = propHash[name] = {
@@ -38924,8 +39260,8 @@ function codeDeliveryLocations(code, cwd) {
           const input = {};
           if (argument?.type === "ObjectExpression") {
             for (const property of argument.properties) {
-              const key = property.key;
-              const name = key?.type === "Identifier" ? key.name : literal3(key);
+              const key2 = property.key;
+              const name = key2?.type === "Identifier" ? key2.name : literal3(key2);
               const value = valueOf(property.value);
               if (property.type === "Property" && property.computed === false && typeof name === "string" && value !== void 0)
                 input[name] = value;
@@ -39514,8 +39850,8 @@ import path24 from "node:path";
 var DEFAULT_THROTTLE_MS = 6e4;
 var HEARTBEAT_REQUEST_TIMEOUT_MS = 750;
 function statePath(cwd, host) {
-  const key = crypto7.createHash("sha256").update(cwd).digest("hex").slice(0, 16);
-  return path24.join(os19.tmpdir(), `memlin-${host}-heartbeat-${key}.json`);
+  const key2 = crypto7.createHash("sha256").update(cwd).digest("hex").slice(0, 16);
+  return path24.join(os19.tmpdir(), `memlin-${host}-heartbeat-${key2}.json`);
 }
 async function recentlySent(file2, throttleMs) {
   try {
@@ -39594,11 +39930,11 @@ function replayAttributionCandidates(replay) {
   }));
   return [...new Map(candidates.map((candidate2) => [candidate2.id, candidate2])).values()];
 }
-function addReferenceKey(index, key, documentId) {
-  if (!key) return;
-  const ids = index.get(key) ?? /* @__PURE__ */ new Set();
+function addReferenceKey(index, key2, documentId) {
+  if (!key2) return;
+  const ids = index.get(key2) ?? /* @__PURE__ */ new Set();
   ids.add(documentId);
-  index.set(key, ids);
+  index.set(key2, ids);
 }
 var NEGATED_REFERENCE = /(?:\b(?:did not|didn't|never|without)\b|\b(?:not used|not applied|not followed|ignored|skipped)\b)[^.!?;]{0,64}$/i;
 function unnegatedReferencePositions(message, reference) {
@@ -39885,7 +40221,7 @@ async function finishScribe(claim, outcome, publish2) {
 
 // packages/plugin-core/dist/scribe-notice.js
 init_dist();
-import { createHash as createHash7 } from "node:crypto";
+import { createHash as createHash8 } from "node:crypto";
 init_workspace_binding();
 async function noticeScope(session, cwd, expected) {
   try {
@@ -39901,7 +40237,7 @@ async function noticeScope(session, cwd, expected) {
     const { account_id: account, project_id: project } = pin.binding;
     const service = resolveServiceApiUrl(config2);
     if (!account || !project || expected && (expected.accountId !== account || expected.projectId !== project || expected.userId !== config2.user_id || expected.serviceUrl !== service) || await captureLevel(session, Date.now(), account)) return null;
-    return createHash7("sha256").update(JSON.stringify([
+    return createHash8("sha256").update(JSON.stringify([
       service,
       config2.user_id,
       config2.auth0_sub,
@@ -39920,20 +40256,20 @@ async function noticeScope(session, cwd, expected) {
   }
 }
 var NOTICE_TTL = 24 * 60 * 6e4;
-function queue(state, key) {
+function queue(state, key2) {
   const now = Date.now();
-  const entries2 = Object.entries(state.capture_notices ?? {}).filter(([id, item]) => id !== key && now >= item.at && now - item.at < NOTICE_TTL).sort(([, a], [, b]) => b.at - a.at).slice(0, 63);
-  const old = state.capture_notices?.[key];
+  const entries2 = Object.entries(state.capture_notices ?? {}).filter(([id, item]) => id !== key2 && now >= item.at && now - item.at < NOTICE_TTL).sort(([, a], [, b]) => b.at - a.at).slice(0, 63);
+  const old = state.capture_notices?.[key2];
   const slot = old && now >= old.at && now - old.at < NOTICE_TTL ? old : { at: now };
   slot.at = now;
-  state.capture_notices = { ...Object.fromEntries(entries2), [key]: slot };
+  state.capture_notices = { ...Object.fromEntries(entries2), [key2]: slot };
   return slot;
 }
-function queueCorrectionNotice(state, key, rule) {
-  queue(state, key).correction = rule.status === "active" && rule.verified === true ? "active" : rule.status === "background" ? "background" : "review";
+function queueCorrectionNotice(state, key2, rule) {
+  queue(state, key2).correction = rule.status === "active" && rule.verified === true ? "active" : rule.status === "background" ? "background" : "review";
 }
-function queueScribeNotice(state, key, input) {
-  const slot = queue(state, key);
+function queueScribeNotice(state, key2, input) {
+  const slot = queue(state, key2);
   slot.scribe = accumulateScribeNotice(slot.scribe, input);
 }
 function count(value) {
@@ -40063,8 +40399,8 @@ async function offer(opts, urgent) {
     if (!scope) return NONE;
     const ref2 = candidate(queues[scope], urgent);
     if (!ref2) return NONE;
-    const key = { host, cwd, session_id: sessionId };
-    const generation = readContextGeneration(key);
+    const key2 = { host, cwd, session_id: sessionId };
+    const generation = readContextGeneration(key2);
     const [config2, pin, boundary] = await Promise.all([
       readConfig(),
       findWorkspaceBinding(cwd),
@@ -40080,7 +40416,7 @@ async function offer(opts, urgent) {
     };
     const access = readResolveAccess({ ...route, host, cwd, sessionId, captureBoundary: boundary });
     const signal = AbortSignal.timeout(READ_TIMEOUT_MS);
-    const current2 = async () => await currentScope(host, sessionId, cwd, route) === scope && contextGenerationMatches(key, generation) && resolveAccessCurrent(access) && !signal.aborted;
+    const current2 = async () => await currentScope(host, sessionId, cwd, route) === scope && contextGenerationMatches(key2, generation) && resolveAccessCurrent(access) && !signal.aborted;
     const api = new MemlinApiClient({
       baseUrl: route.serviceUrl,
       accountId: route.accountId,
@@ -40266,13 +40602,28 @@ async function readTranscriptTail(transcriptPath, maxBytes) {
   }
 }
 async function readLastExchange(transcriptPath, sessionId = sessionIdFromTranscriptPath(transcriptPath), verification) {
+  try {
+    return await readExchangeOnce(transcriptPath, sessionId, verification);
+  } catch (error40) {
+    if (!(error40 instanceof MetadataRetry) || !verification || verification.retryProof) throw error40;
+    if (verification.optional) verification.optional.history = new CaptureHistory();
+    return readExchangeOnce(transcriptPath, sessionId, { ...verification, retryProof: error40 });
+  }
+}
+async function readExchangeOnce(transcriptPath, sessionId, verification) {
   let capturedSource;
+  const verifyTurnId = turnIdentityGuard();
+  let history = ownerHistory(verification?.previous ?? []);
+  let lastOwnerWasReplay = false;
+  let latestSeenAt = -1;
   let latestOwner;
   let clipped = false;
   let omittedCurrent = false;
   const covered = Math.max(0, ...verification?.previous.map((p) => p.bytes) ?? []);
   const cursor = isCursorTranscriptPath(transcriptPath);
+  if (verification?.cursorStop && !cursor && /(?:^|[\\/])agent-transcripts[\\/]/i.test(transcriptPath)) return null;
   const binding = verification?.codexRestartTurnId !== void 0 && !covered && !verification.after && process.env.MEMLIN_HOST === "codex" ? codexRestartBinding(verification.codexRestartTurnId) : null;
+  const feedback = verification?.feedbackTurn && process.env.MEMLIN_HOST === "codex" ? codexRestartBinding(verification.feedbackTurn) : null;
   const restart = binding && verification?.codexRestartTurnId ? codexRestartProof(verification.codexRestartTurnId) : null;
   let restartGuard;
   const raw = await readCaptureTranscriptTail(
@@ -40294,18 +40645,37 @@ async function readLastExchange(transcriptPath, sessionId = sessionIdFromTranscr
             captureBlocked: true
           });
         }
-        const turn = cursor ? cursorTurn ?? cursorCheckpointTurn(row) : parseTranscriptTurn(row, !!verification);
+        const turn = cursor ? cursorTurn ?? cursorCheckpointTurn(row) : parseTranscriptTurn(row, !!verification, sessionId);
+        if (verification && byteOffset >= covered && !cursor && turn && (turn.ownerEvidence || turn.role === "assistant" || turn.captureBlocked) && conflictsWithSession(row, sessionId))
+          throw new CaptureVerificationError();
+        if (turn && byteOffset >= covered) {
+          verifyTurnId(turn);
+          if (turn.ownerEvidence) {
+            const replay = history.replay(turn, byteOffset);
+            if (byteOffset > latestSeenAt) {
+              latestSeenAt = byteOffset;
+              lastOwnerWasReplay = replay;
+            }
+          }
+        }
+        feedback?.observe(row, turn);
         verification?.optional?.history.observe(turn);
         binding?.observe(row, turn);
         restart?.observe(row, turn);
         if (cursor && (!turn || !cursorTurn && JSON.stringify(row) !== line))
           throw new CaptureVerificationError();
         if (verification && turn?.role === "user" && turn.ownerEvidence) {
-          if (!latestOwner) latestOwner = { start: byteOffset, id: turn.id ?? "", duplicate: false };
+          if (!latestOwner) latestOwner = {
+            start: byteOffset,
+            end: byteOffset + Buffer.byteLength(line),
+            rowHash: hash2(line),
+            id: turn.id ?? "",
+            duplicate: false
+          };
           else if (turn.id && latestOwner.id === turn.id) latestOwner.duplicate = true;
         }
         if (turn?.role === "assistant" && turn.phase === "commentary")
-          return JSON.stringify({ ...turn, content: "" });
+          return cursor ? JSON.stringify({ ...turn, content: "" }) : null;
         return turn ? JSON.stringify(turn) : null;
       } catch {
         if (verification && line.trim()) throw new CaptureVerificationError();
@@ -40317,8 +40687,15 @@ async function readLastExchange(transcriptPath, sessionId = sessionIdFromTranscr
       openTurn: verification.openTurn,
       nativeIdentity: verification.nativeIdentity,
       after: verification.after,
+      retryProof: verification.retryProof,
+      checkedIds: (ids) => {
+        history = ownerHistory(verification.previous, ids);
+      },
       cursorStop: verification.cursorStop,
       guardCursorFile: verification.guardCursorFile,
+      observedFile: (file2) => {
+        if (verification.optional) verification.optional.file = file2;
+      },
       guardRestartFile: restart || verification.optional ? (guard) => {
         if (restart) restartGuard = guard;
         if (verification.optional) verification.optional.guard = guard;
@@ -40334,6 +40711,7 @@ async function readLastExchange(transcriptPath, sessionId = sessionIdFromTranscr
       }
     } : void 0
   );
+  if (lastOwnerWasReplay) return null;
   if (!raw) {
     if (clipped) throw new CaptureVerificationError();
     return null;
@@ -40341,6 +40719,7 @@ async function readLastExchange(transcriptPath, sessionId = sessionIdFromTranscr
   const lines = raw.split("\n").filter((l) => l.trim());
   if (lines.length < 2 && !clipped) return null;
   let assistantText = "";
+  let lastReply;
   const userTexts = [];
   const userIds = [];
   const seen = /* @__PURE__ */ new Set();
@@ -40357,7 +40736,9 @@ async function readLastExchange(transcriptPath, sessionId = sessionIdFromTranscr
     } catch {
       continue;
     }
-    if (!turn || turn.id && seen.has(turn.id)) continue;
+    if (!turn || turn.role === "user" && turn.id && seen.has(turn.id)) continue;
+    if (turn.role === "assistant" && turn.id && line === lastReply) continue;
+    lastReply = turn.role === "assistant" && turn.id ? line : void 0;
     if (turn.harnessOnly) {
       if (confirmedFinal) harnessFollowup = true;
       continue;
@@ -40367,7 +40748,7 @@ async function readLastExchange(transcriptPath, sessionId = sessionIdFromTranscr
       if (!foundAssistant || !userTexts.length) return null;
       break;
     }
-    if (turn.id) seen.add(turn.id);
+    if (turn.role === "user" && turn.id) seen.add(turn.id);
     if (turn.role === "user" && !turn.ownerEvidence) {
       if (clipped && !userTexts.length) throw new CaptureVerificationError();
       if (!foundAssistant || !userTexts.length) return null;
@@ -40414,9 +40795,14 @@ async function readLastExchange(transcriptPath, sessionId = sessionIdFromTranscr
   }
   if (verification && redactSecretShapes(userTexts.join("\n\n")).redacted.trim().length > SESSION_CAPTURE_MESSAGE_MAX_CHARS)
     throw new CaptureVerificationError();
+  if (verification?.optional && latestOwner && !latestOwner.duplicate && latestOwner.start >= covered && userTexts.length === 1 && latestOwner.id === userIds[0] && !harnessFollowup && !cursor && !restart && !(clipped && latestOwner.id) && (process.env.MEMLIN_HOST !== "codex" || feedback?.result() === "verified")) {
+    verification.optional.ownerEnd = latestOwner.end;
+    verification.optional.ownerHash = latestOwner.rowHash;
+  }
   if (capturedSource)
     verification.captured({
       ...capturedSource,
+      ...history.snapshot(),
       event: checkpointFingerprint({ userIds, userTexts }),
       // A native ID is evidence only if we could check it for replay.
       // Content-only transcripts rely on a new row past the verified prefix.
@@ -40557,7 +40943,7 @@ async function automaticGuard(ctx, routing, cwd, host, observed, signal, light =
   if (!identity || !source || !guard || !generation || hasIndependentReceipt(identity) || !routing.confirmedRoute || routing.lookupFailed || routing.hazard !== "none" || !routing.active || routing.sessionId !== identity.sessionId || host !== resolveHost().kind || ctx.privateSession || ctx.readOnlySession)
     return null;
   const scope = { ...identity, host };
-  const key = { cwd, host, session_id: identity.sessionId };
+  const key2 = { cwd, host, session_id: identity.sessionId };
   let vetoed = history.blocked;
   const block = async () => {
     vetoed = true;
@@ -40577,7 +40963,7 @@ async function automaticGuard(ctx, routing, cwd, host, observed, signal, light =
       if (!state?.receipt || state.receipt.followers?.length || checkpointFingerprint(state.receipt.source) !== checkpointFingerprint(source))
         throw new CheckpointRecoveryConflict();
     }
-    if (hasCaptureGap(host, identity.sessionId) || !contextGenerationMatches(key, generation))
+    if (hasCaptureGap(host, identity.sessionId) || !contextGenerationMatches(key2, generation))
       throw new CheckpointRecoveryConflict();
     await guard();
     if (vetoed || await automaticCaptureDenied(scope) || await automaticCaptureDenied({
@@ -40646,8 +41032,8 @@ async function outcomeReceipt(ctx, routing, cwd, sessionId) {
   if (!sessionId || sessionId !== routing.sessionId || !routing.confirmedRoute || routing.lookupFailed || routing.hazard !== "none" || ctx.privateSession || ctx.readOnlySession)
     return;
   const host = resolveHost().kind;
-  const entry = getLastResolveForSession(await readState(), sessionId, host);
-  if (!isResolveEligibleForOutcome(entry) || entry.cwd !== cwd || !entry.access || entry.delivered !== true || !contextGenerationMatches({ host, cwd, session_id: sessionId }, entry.context_generation)) return;
+  const entry = getLastResolveForSession(await readState(true), sessionId, host);
+  if (!isResolveEligibleForOutcome(entry) || entry.cwd !== cwd || !entry.access || !entry.context_generation || !validResolveTime(entry) || !contextGenerationMatches({ host, cwd, session_id: sessionId }, entry.context_generation)) return;
   const identity = {
     serviceUrl: resolveServiceApiUrl(ctx.config),
     userId: ctx.config.user_id,
@@ -40662,19 +41048,85 @@ async function outcomeReceipt(ctx, routing, cwd, sessionId) {
   if (!access?.generation || access.key !== entry.access.key || access.generation !== entry.access.generation) return;
   return entry;
 }
-function auditGuard(ctx, routing, cwd, expected) {
+async function proposeUnlinkedRule(ctx, routing, cwd, permit, observed, exchange) {
+  const { identity, generation, previousKey } = observed;
+  const host = resolveHost().kind;
+  if (!identity || !routing.projectId || !routing.sessionId || !isUnlinkedOwnerCorrection(exchange.user_message, exchange.agent_message)) return;
+  const session = identity.sessionId;
+  const eligible = async () => {
+    const entry = getLastResolveForSession(await readState(true), session, host);
+    const access = readResolveAccess({ ...identity, cwd, host });
+    if (!access?.generation) return false;
+    if (!entry) return access.generation === INITIAL_CONTEXT_GENERATION;
+    return entry.cwd === cwd && entry.context_generation === generation && entry.access?.key === access.key && entry.access.generation === access.generation && entry.checkpoint_key === previousKey && validResolveTime(entry) && entry.emission?.scored === void 0 && entry.emission?.origin === void 0;
+  };
+  if (!await eligible()) return;
+  const beforeAutomaticPost = async (sendingHost) => {
+    await permit.beforePost();
+    if (sendingHost !== host || resolveHost().kind !== host || !await eligible())
+      throw new CheckpointRecoveryConflict();
+  };
+  const origin = await stopNoticeScope(ctx, routing, cwd);
+  const response = await ctx.api.proposeUnlinkedCorrection({
+    user_message: exchange.user_message,
+    agent_message: exchange.agent_message,
+    cwd,
+    git_remote: await readGitRemote2(cwd),
+    project_id: routing.projectId,
+    session_id: routing.sessionId,
+    git_branch: routing.gitBranch
+  }, { accountId: routing.accountId, beforeAutomaticPost });
+  if ("reason" in response && response.reason === "automatic_capture_blocked") return permit.block();
+  const rule = response.correction_rule;
+  if (origin && response.ok === true && response.proposed === 1 && rule?.status === "background" && rule.verified === false && typeof rule.document_id === "string" && rule.document_id.trim() && Array.isArray(response.document_ids) && response.document_ids.length === 1 && response.document_ids[0] === rule.document_id && origin === await stopNoticeScope(ctx, routing, cwd)) {
+    await beforeAutomaticPost(host);
+    await updateState((state) => queueCorrectionNotice(state, origin, rule), { requireLock: true });
+  }
+}
+async function recordTurnFeedback(ctx, payload, routing, permit, observed) {
+  const { exchange, source, file: file2, ownerEnd, ownerHash, generation, previousKey } = observed;
+  const cwd = payload.cwd ?? process.cwd();
+  const transcript = payload.transcript_path;
+  const session = routing.sessionId;
+  const host = resolveHost().kind;
+  if (!session || !transcript || !exchange || exchange.user_messages || !file2 || !ownerEnd || !ownerHash || !previousKey || !generation || source?.ownerStart == null || ownerEnd <= source.ownerStart || ownerEnd >= source.bytes || source.transcript !== hash2(path26.resolve(transcript)) || !exchange.agent_message.trim() || !exchange.user_message.trim()) return;
+  const native = host === "codex" ? payload.turn_id : null;
+  if (host === "codex" && (!isRawCheckpointSessionId(native) || native === session)) return;
+  const entry = await outcomeReceipt(ctx, routing, cwd, session);
+  if (!entry) return proposeUnlinkedRule(ctx, routing, cwd, permit, observed, exchange);
+  if (entry.context_generation !== generation || entry.emission?.scored !== void 0 || entry.task !== exchange.user_message || entry.checkpoint_key !== previousKey || entry.emission?.origin !== promptOrigin(transcript, file2, ownerEnd, native, ownerHash)) return;
+  await permit.beforePost();
+  let claimed = false;
+  await updateState((state) => {
+    const current2 = getLastResolveForSession(state, session, host);
+    if (!current2?.emission || current2.emission.scored !== void 0 || !sameDelivery(current2, entry)) return;
+    const mirror = state.last_resolve;
+    if (mirror?.emission && sameDelivery(mirror, current2)) mirror.emission.scored = true;
+    current2.emission.scored = true;
+    claimed = true;
+  }, { requireLock: true });
+  if (!claimed) return;
+  await auditGuard(ctx, routing, cwd, entry, permit)();
+  await Promise.allSettled([
+    maybeRecordOutcome(ctx, payload, routing, permit, exchange, entry),
+    maybeRecordTurnTiming(ctx, payload, routing, entry, permit)
+  ]);
+}
+function sameDelivery(a, b) {
+  return a.audit_id === b.audit_id && a.session_id === b.session_id && a.host === b.host && a.cwd === b.cwd && a.task === b.task && a.checkpoint_key === b.checkpoint_key && a.delivered === true && a.emission?.event === "prompt" && a.emission.origin === b.emission?.origin && a.turn_started_at === b.turn_started_at && a.resolved_at === b.resolved_at && a.context_generation === b.context_generation && a.access?.key === b.access?.key && a.access?.generation === b.access?.generation;
+}
+function auditGuard(ctx, routing, cwd, expected, permit) {
   return async () => {
+    await permit.beforePost();
     const latest = await outcomeReceipt(ctx, routing, cwd, expected.session_id ?? null);
-    if (!latest || latest.audit_id !== expected.audit_id || latest.resolved_at !== expected.resolved_at || latest.access?.key !== expected.access?.key || latest.access?.generation !== expected.access?.generation)
+    if (!latest || latest.emission?.scored !== true || !sameDelivery(latest, expected))
       throw new CheckpointRecoveryConflict();
   };
 }
-async function maybeRecordTurnTiming(ctx, payload, routing) {
-  if (!routing.active) return;
-  const sessionId = payload.session_id ?? sessionIdFromTranscriptPath(payload.transcript_path) ?? null;
+async function maybeRecordTurnTiming(ctx, payload, routing, lastResolve, permit) {
+  const sessionId = routing.sessionId;
   const cwd = payload.cwd ?? process.cwd();
-  const lastResolve = await outcomeReceipt(ctx, routing, cwd, sessionId);
-  if (!lastResolve || typeof lastResolve.turn_started_at !== "number") return;
+  if (typeof lastResolve.turn_started_at !== "number") return;
   const answerDeliveredAt = Date.now();
   const wallClockMs = answerDeliveredAt - lastResolve.turn_started_at;
   if (wallClockMs < 0) return;
@@ -40701,7 +41153,7 @@ async function maybeRecordTurnTiming(ctx, payload, routing) {
           } : {}
         }
       },
-      { accountId: routing.accountId, beforeAutomaticPost: auditGuard(ctx, routing, cwd, lastResolve) }
+      { accountId: routing.accountId, beforeAutomaticPost: auditGuard(ctx, routing, cwd, lastResolve, permit) }
     );
     log(`recorded turn.timing: ${wallClockMs}ms for audit ${lastResolve.audit_id}`);
   } catch (err) {
@@ -40716,19 +41168,9 @@ async function stopNoticeScope(ctx, routing, cwd) {
     projectId: routing.projectId
   }) : null;
 }
-async function maybeRecordOutcome(ctx, payload, routing, permit, observed) {
-  if (!routing.active) {
-    log("outcome: skipped \u2014 not a known Memlin workspace");
-    return;
-  }
-  const transcriptSessionId = sessionIdFromTranscriptPath(payload.transcript_path);
-  const sessionId = payload.session_id ?? transcriptSessionId ?? null;
+async function maybeRecordOutcome(ctx, payload, routing, permit, exchange, lastResolve) {
+  const sessionId = routing.sessionId;
   const cwd = payload.cwd ?? process.cwd();
-  const lastResolve = await outcomeReceipt(ctx, routing, cwd, sessionId);
-  if (!lastResolve) return;
-  if (!payload.transcript_path) return;
-  const exchange = observed ?? await readLastExchange(payload.transcript_path, sessionId);
-  if (!exchange) return;
   const u = exchange.user_message;
   const a = exchange.agent_message;
   const feedback = classifyNegativeFeedback(u);
@@ -40770,7 +41212,7 @@ async function maybeRecordOutcome(ctx, payload, routing, permit, observed) {
           attribution_mode: attribution.attribution_mode
         }
       },
-      { accountId: routing.accountId, beforeAutomaticPost: auditGuard(ctx, routing, cwd, lastResolve) }
+      { accountId: routing.accountId, beforeAutomaticPost: auditGuard(ctx, routing, cwd, lastResolve, permit) }
     );
     log(
       `recorded resolve.outcome: ${outcome} for audit ${lastResolve.audit_id} (${attribution.attribution_mode}, ${attribution.applied_item_ids.length} applied)`
@@ -40779,7 +41221,7 @@ async function maybeRecordOutcome(ctx, payload, routing, permit, observed) {
       log(
         "correction capture: BLOCKED \u2014 account-binding mismatch (git remote not owned by the resolved project). Re-link with `memlin add-project`, or set MEMLIN_ALLOW_ACCOUNT_MISMATCH=1 to record here anyway."
       );
-    } else if (outcome === "negative" && permit && observed) {
+    } else if (outcome === "negative") {
       const gitRemote = await readGitRemote2(cwd);
       log(
         `resolver outcome is negative; capturing correction rule for audit ${lastResolve.audit_id}...`
@@ -40797,10 +41239,7 @@ async function maybeRecordOutcome(ctx, payload, routing, permit, observed) {
             session_id: routing.sessionId,
             git_branch: routing.gitBranch
           },
-          { accountId: routing.accountId, beforeAutomaticPost: async () => {
-            await permit.beforePost();
-            await auditGuard(ctx, routing, cwd, lastResolve)();
-          } }
+          { accountId: routing.accountId, beforeAutomaticPost: auditGuard(ctx, routing, cwd, lastResolve, permit) }
         );
         const res = await withTimeout(propose, TIMEOUT_MS, { ok: false, proposed: 0 });
         if ("reason" in res && res.reason === "automatic_capture_blocked") {
@@ -40823,7 +41262,7 @@ async function maybeRecordOutcome(ctx, payload, routing, permit, observed) {
   }
 }
 function isResolveEligibleForOutcome(lastResolve) {
-  return Boolean(lastResolve?.audit_id) && lastResolve?.delivered !== false;
+  return !!lastResolve?.audit_id && lastResolve.delivered === true && lastResolve.emission?.event === "prompt" && typeof lastResolve.emission.origin === "string" && /^[a-f0-9]{64}$/.test(lastResolve.emission.origin);
 }
 var SCRIBE_MIN_INTERVAL_MS = 5 * 60 * 1e3;
 var SCRIBE_MIN_TRANSCRIPT_CHARS = 2e3;
@@ -40939,11 +41378,11 @@ async function planLightCapture(snapshot, file2, cwd, permit, notice, now, flush
   const { raw, source, identity, host, signal } = snapshot;
   const { sessionId, accountId, projectId } = identity;
   if (!projectId || !accountId || !identity.userId || !isCheckpointNativeHost(host) || process.env.MEMLIN_HOST !== host || !isRawCheckpointSessionId(sessionId) || sessionId.length > 128) return null;
-  const { key, owner } = scribeScope({ ...identity, cwd, host });
+  const { key: key2, owner } = scribeScope({ ...identity, cwd, host });
   const state = await readState(true);
   if (!state || typeof state !== "object" || Array.isArray(state)) return null;
   if (state.light_scribe_windows !== void 0 && (!state.light_scribe_windows || typeof state.light_scribe_windows !== "object" || Array.isArray(state.light_scribe_windows))) return null;
-  const prior = state.light_scribe_windows?.[key];
+  const prior = state.light_scribe_windows?.[key2];
   if (prior !== void 0) {
     if (!prior || prior.owner !== owner || "pending" in prior || !prior.source || prior.source.bytes > source.bytes || !Number.isSafeInteger(prior.end) || prior.end < 0 || !Number.isSafeInteger(prior.at) || now < (prior.retryAfter ?? 0) || prior.receipt && (!Number.isSafeInteger(prior.receipt.end) || prior.receipt.end < 1 || prior.receipt.end > prior.end || !/^[a-f0-9]{64}$/.test(prior.receipt.event)) || !flush && now - prior.at < SCRIBE_MIN_INTERVAL_MS) return null;
     await verifyCaptureSources(file2, sessionId, [prior.source, source], signal);
@@ -40991,9 +41430,9 @@ async function planLightCapture(snapshot, file2, cwd, permit, notice, now, flush
   const replace = async (from, to, publish2) => {
     await updateState((current2) => {
       const slots = current2.light_scribe_windows ??= {};
-      if (Array.isArray(current2) || Array.isArray(slots) || checkpointFingerprint(slots[key]) !== checkpointFingerprint(from) || !from && Object.keys(slots).length >= 1024 || checkpointFingerprint(current2.session_scribe) !== checkpointFingerprint(state.session_scribe))
+      if (Array.isArray(current2) || Array.isArray(slots) || checkpointFingerprint(slots[key2]) !== checkpointFingerprint(from) || !from && Object.keys(slots).length >= 1024 || checkpointFingerprint(current2.session_scribe) !== checkpointFingerprint(state.session_scribe))
         throw new AutomaticCaptureVeto();
-      slots[key] = to;
+      slots[key2] = to;
       if (notice && omitted && from === prior)
         queueScribeNotice(current2, notice, { captured: 0, sessionId, at: now, omitted });
       publish2?.(current2);
@@ -41428,7 +41867,7 @@ async function writeSessionWorkingMemory(api, input) {
       expected_actor_id: actor,
       expected_version_id: document?.version_id ?? null,
       expected_status: document?.status ?? null,
-      expected_metadata_sha256: document ? createHash8("sha256").update(canonicalJsonStringify(document.metadata)).digest("hex") : null
+      expected_metadata_sha256: document ? createHash9("sha256").update(canonicalJsonStringify(document.metadata)).digest("hex") : null
     }
   });
   const outstanding = await input.journal?.pending() ?? [];
@@ -41567,7 +42006,7 @@ async function writeSessionWorkingMemory(api, input) {
     (text2) => redactSecretShapes(text2).redacted.trim()
   );
   const isReference = (text2) => !text2 || isIgnorablePrompt(text2) || CONTINUATION_PATTERNS.some((re) => re.test(text2));
-  const hashMessage = (text2) => createHash8("sha256").update(text2).digest("hex");
+  const hashMessage = (text2) => createHash9("sha256").update(text2).digest("hex");
   const distinctOwner = input.verifiedInputIds && !input.restart && queued.length === 1 && turns.length === 1 && first?.source.ownerStart != null && receipt && !receipt.uncertain && receipt.documentId === previous?.id && receipt.version === previous.version_number && first.base?.documentId === receipt.documentId && first.base.version === receipt.version && first.source.boundary === input.inputs?.identity.captureBoundary && first.source.boundary === receipt.source.boundary && first.source.transcript === receipt.source.transcript && first.source.ownerStart >= receipt.source.bytes && first.source.event !== receipt.source.event ? { verifiedOwnerEvent: true } : void 0;
   let cancelled = !input.restart && previous?.content.split("\n")[4] === "- task_state: cancelled" && !sessionContext?.objective;
   let afterClear = 0;
@@ -42065,7 +42504,7 @@ async function legacyMoveEvidence(identity, scope, root, proofs, signal) {
   if (!limit || !Number.isSafeInteger(limit)) throw new CaptureScopeMismatch(false);
   const preceding = proofs.prior.filter((f) => f.bytes < limit).sort((a, b) => b.bytes - a.bytes)[0];
   const { checkpointId, ...base } = identity;
-  const captureBoundary = createHash8("sha256").update(JSON.stringify(preceding ?? null)).digest("hex");
+  const captureBoundary = createHash9("sha256").update(JSON.stringify(preceding ?? null)).digest("hex");
   for (const candidate2 of [{ ...base, captureBoundary, checkpointId }, { ...base, captureBoundary }]) {
     if ("checkpointId" in candidate2 && !candidate2.checkpointId) continue;
     const inputs = new CheckpointInputJournal(candidate2);
@@ -42166,8 +42605,8 @@ async function maybeUpsertWorkingMemory(ctx, payload, routing, host, signal, opt
     const inputs = new CheckpointInputJournal(identity);
     const nativeCursor = isCursorTranscriptPath(payload.transcript_path);
     const cwd = payload.cwd ?? process.cwd();
-    const key = { host, session_id: sessionId, cwd };
-    const generation = independent2 || nativeCursor || host === "codex" && payload.turn_id || hasCaptureGap(host, sessionId) ? readContextGeneration(key) : void 0;
+    const key2 = { host, session_id: sessionId, cwd };
+    const generation = independent2 || nativeCursor || host === "codex" && payload.turn_id || hasCaptureGap(host, sessionId) ? readContextGeneration(key2) : void 0;
     let checkMove;
     let verifyFile;
     const recheck = async () => {
@@ -42175,7 +42614,7 @@ async function maybeUpsertWorkingMemory(ctx, payload, routing, host, signal, opt
         if ((independent2 || nativeCursor) && !verifyFile) throw new CaptureVerificationError();
         signal.throwIfAborted();
         await recheckCaptureBinding(ctx, cwd, identity);
-        if (!generation || !contextGenerationMatches(key, generation)) throw new CheckpointRecoveryConflict();
+        if (!generation || !contextGenerationMatches(key2, generation)) throw new CheckpointRecoveryConflict();
         await checkMove?.();
         await verifyFile?.();
       }
@@ -42247,6 +42686,7 @@ async function maybeUpsertWorkingMemory(ctx, payload, routing, host, signal, opt
       nativeIdentity: identity,
       after: priorAttempt ?? (interrupted ? pending.at(-1).source : void 0),
       cursorStop: payload.cursorStop,
+      feedbackTurn: payload.turn_id,
       codexRestartTurnId: host === "codex" && acknowledge && !receipt && !pending.length && routing.confirmedRoute && routing.hazard === "none" && hasCaptureFloor(captureBoundary) ? payload.turn_id ?? null : void 0,
       guardRestartFile: (assertCurrent) => {
         verifyFile = assertCurrent;
@@ -42268,7 +42708,7 @@ async function maybeUpsertWorkingMemory(ctx, payload, routing, host, signal, opt
           if (!current2 || checkpointFingerprint(current2) !== checkpointFingerprint(receipt)) return false;
           await ensureCaptureAllowed(identity);
           await verifyFile();
-          return !signal.aborted && contextGenerationMatches(key, generation) && !hasCaptureGap(host, sessionId);
+          return !signal.aborted && contextGenerationMatches(key2, generation) && !hasCaptureGap(host, sessionId);
         };
         if (coveredCompletion && await duplicateStop().catch(() => false)) return "duplicate";
         if (await duplicateCursorCompletion(ctx, payload, routing, nativeCursor).catch(() => false))
@@ -42285,7 +42725,7 @@ async function maybeUpsertWorkingMemory(ctx, payload, routing, host, signal, opt
         if (!floor.bytes || !floor.sha256 || floor.chars === null) throw error40;
         const { resolve } = await import("node:path");
         await verifyCaptureSources(file22, sessionId, [{
-          transcript: createHash8("sha256").update(resolve(file22)).digest("hex"),
+          transcript: createHash9("sha256").update(resolve(file22)).digest("hex"),
           boundary: identity.captureBoundary,
           bytes: floor.bytes,
           sha256: floor.sha256
@@ -42316,13 +42756,15 @@ async function maybeUpsertWorkingMemory(ctx, payload, routing, host, signal, opt
       });
     }
     if (!nativeCursor && !independent2 && !acknowledge && !interrupted) {
+      if (!pending.length && !held && !receipt?.uncertain && !receipt?.followers?.length)
+        optional2.previousKey = checkpointFingerprint([inputs.identity, receipt?.documentId, receipt?.version]);
       optional2.exchange = exchange;
       optional2.identity = identity;
       optional2.source = source;
     }
     if (nativeCursor && !acknowledge) {
-      const digest2 = checkpointFingerprint(source);
-      if (pending.some((row) => checkpointFingerprint(row.source) === digest2)) {
+      const digest3 = checkpointFingerprint(source);
+      if (pending.some((row) => checkpointFingerprint(row.source) === digest3)) {
         if (!(await journal.pending()).length || interrupted || !routing.confirmedRoute || routing.hazard !== "none") return { status: "unconfirmed", reason: "checkpoint_failed", stage };
         const result2 = await writeSessionWorkingMemory(ctx.api, {
           onStep,
@@ -42345,7 +42787,7 @@ async function maybeUpsertWorkingMemory(ctx, payload, routing, host, signal, opt
         if (!result2.uncertain) await inputs.retireVerifiedTurn(held, source, signal);
         return result2.uncertain ? { status: "unconfirmed", reason: "checkpoint_context_capacity" } : { status: "confirmed", reason: result2.status };
       }
-      if (!pending.length && receipt && checkpointFingerprint(receipt.source) === digest2) {
+      if (!pending.length && receipt && checkpointFingerprint(receipt.source) === digest3) {
         if (!receipt.uncertain) await inputs.retireVerifiedTurn(held, source, signal);
         return receipt.uncertain ? { status: "unconfirmed", reason: "checkpoint_context_capacity" } : { status: "skipped", reason: "duplicate_checkpoint" };
       }
@@ -42359,14 +42801,14 @@ async function maybeUpsertWorkingMemory(ctx, payload, routing, host, signal, opt
       if (writes.length !== 1 || !prior || prior.request.expected_version !== 0 || prior.before !== null || checkpointFingerprint(custom3?.checkpoint_input_ids) !== checkpointFingerprint([first.id]) || custom3?.checkpoint_input_source !== void 0 && custom3.checkpoint_input_source !== JSON.stringify(first.source) || source.bytes - 1 <= first.source.bytes || first.source.event === source.event || exchange.user_messages || !/^new objective:/i.test(text2) || explicitOwnerSelection({ user_message: text2, previous: null })?.action !== "replace") throw new CheckpointRecoveryConflict();
       const file22 = payload.transcript_path;
       const current2 = source;
-      const key2 = { host, session_id: sessionId, cwd: scope.cwd };
-      const generation2 = readContextGeneration(key2);
+      const key22 = { host, session_id: sessionId, cwd: scope.cwd };
+      const generation2 = readContextGeneration(key22);
       const { floor, boundary, assertCurrent } = await restartCaptureFloor(file22, current2, payload.cursorStop);
       const assertWritable = async () => {
         signal.throwIfAborted();
         await ensureCaptureAllowed(identity);
         await recheckCaptureBinding(ctx, scope.cwd, identity);
-        if (hasCaptureGap(host, sessionId) || !contextGenerationMatches(key2, generation2) || !await inputs.isIsolatedFirstInput(first.id) || checkpointFingerprint(await inputs.pendingInputs()) !== checkpointFingerprint(pending) || checkpointFingerprint(await journal.pending()) !== checkpointFingerprint(writes)) throw new CheckpointRecoveryConflict();
+        if (hasCaptureGap(host, sessionId) || !contextGenerationMatches(key22, generation2) || !await inputs.isIsolatedFirstInput(first.id) || checkpointFingerprint(await inputs.pendingInputs()) !== checkpointFingerprint(pending) || checkpointFingerprint(await journal.pending()) !== checkpointFingerprint(writes)) throw new CheckpointRecoveryConflict();
         await assertCurrent();
         signal.throwIfAborted();
       };
@@ -42577,6 +43019,8 @@ async function handleStop(payload, opts, {
 }) {
   const cwd = payload.cwd ?? process.cwd();
   const stopSessionId = payload.session_id ?? sessionIdFromTranscriptPath(payload.transcript_path) ?? null;
+  if (nativeTranscriptConflict(resolveHost().kind, payload.transcript_path, stopSessionId))
+    return { status: "unconfirmed", reason: "transcript_unverified" };
   if (stopSessionId && !process.env.MEMLIN_SESSION_ID)
     process.env.MEMLIN_SESSION_ID = stopSessionId;
   const remoteHost = opts.urgentDecisionHost;
@@ -42781,8 +43225,7 @@ async function handleStop(payload, opts, {
               log("session scribe withheld: could not verify local state");
               process.stderr.write("[memlin] Automatic memory capture is paused. Check the session transcript and pending captures with memlin scribe --review --file <path> --session <id>.\n");
             }),
-            maybeRecordOutcome(ctx, payload, routing, permit, observed.exchange),
-            maybeRecordTurnTiming(ctx, payload, routing)
+            permit && checkpoint.status === "confirmed" && checkpoint.reason === "written" ? recordTurnFeedback(ctx, payload, routing, permit, observed) : void 0
           ]);
         },
         optionalMs,
@@ -42823,21 +43266,21 @@ import path31 from "node:path";
 // packages/plugin-core/dist/light/fs.js
 init_dist();
 import { promises as fsp, constants as constants6 } from "node:fs";
-import { createHash as createHash9 } from "node:crypto";
+import { createHash as createHash10 } from "node:crypto";
 import path27 from "node:path";
 var O_NOFOLLOW = constants6.O_NOFOLLOW ?? 0;
 var LIGHT_READ_FLAGS = constants6.O_RDONLY | O_NOFOLLOW;
 
 // packages/plugin-core/dist/light/native-plan-sources.js
 import path29 from "node:path";
-import { createHash as createHash11 } from "node:crypto";
+import { createHash as createHash12 } from "node:crypto";
 
 // packages/plugin-core/dist/plan-holds.js
-import { createHash as createHash10 } from "node:crypto";
+import { createHash as createHash11 } from "node:crypto";
 import path28 from "node:path";
 function holdKey(file2) {
   const abs = path28.resolve(file2);
-  return createHash10("sha256").update(process.platform === "win32" ? abs.toLowerCase() : abs).digest("hex");
+  return createHash11("sha256").update(process.platform === "win32" ? abs.toLowerCase() : abs).digest("hex");
 }
 
 // packages/plugin-core/dist/light/native-plan-sources.js
@@ -42884,10 +43327,10 @@ var inflight = /* @__PURE__ */ new Map();
 async function isLightAccount(api, accountId, opts = {}) {
   if (!api || typeof api.lightStatus !== "function") return false;
   const now = opts.now ?? Date.now;
-  const key = accountId || api.defaultAccountId || "";
-  const hit = cache.get(key);
+  const key2 = accountId || api.defaultAccountId || "";
+  const hit = cache.get(key2);
   if (hit && now() - hit.at < LIGHT_GATE_TTL_MS) return hit.light;
-  const pending = inflight.get(key);
+  const pending = inflight.get(key2);
   if (pending) return pending;
   const lookup = (async () => {
     let timer;
@@ -42903,7 +43346,7 @@ async function isLightAccount(api, accountId, opts = {}) {
       ]);
       if (status === "timeout") return false;
       const light = status?.active === true;
-      cache.set(key, { light, at: now() });
+      cache.set(key2, { light, at: now() });
       return light;
     } catch {
       return false;
@@ -42911,9 +43354,9 @@ async function isLightAccount(api, accountId, opts = {}) {
       if (timer) clearTimeout(timer);
     }
   })();
-  inflight.set(key, lookup);
+  inflight.set(key2, lookup);
   void lookup.finally(() => {
-    if (inflight.get(key) === lookup) inflight.delete(key);
+    if (inflight.get(key2) === lookup) inflight.delete(key2);
   });
   return lookup;
 }
@@ -42938,14 +43381,14 @@ async function planGeneration(file2) {
   if (!stat?.isFile() || stat.nlink !== 1n || stat.size === 0n) return null;
   return hash2([stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].join("/"));
 }
-function revisionHeld(state, file2, digest2) {
+function revisionHeld(state, file2, digest3) {
   const hold = state.plan_sync_holds?.[holdKey(file2)];
   const pending = state.plan_push_queue?.[path31.resolve(file2)];
-  return !!hold && hold.revision !== digest2 || !!pending;
+  return !!hold && hold.revision !== digest3 || !!pending;
 }
-function acknowledgeRevision(s, file2, digest2) {
-  const key = holdKey(file2);
-  if (s.plan_sync_holds?.[key]?.revision === digest2) delete s.plan_sync_holds[key];
+function acknowledgeRevision(s, file2, digest3) {
+  const key2 = holdKey(file2);
+  if (s.plan_sync_holds?.[key2]?.revision === digest3) delete s.plan_sync_holds[key2];
 }
 async function planSpelling(file2) {
   const abs = path31.resolve(file2);
@@ -42961,21 +43404,21 @@ async function planSpelling(file2) {
   return entry.isFile() && actual?.isFile() && actual.ino === entry.ino && actual.dev === entry.dev ? disk : abs;
 }
 async function verifyPlanRevision(file2, raw, expected, state) {
-  const digest2 = hash2(raw);
+  const digest3 = hash2(raw);
   const active2 = state ?? await readState(true);
-  if (expected !== void 0 && expected !== digest2 || revisionHeld(active2, file2, digest2))
+  if (expected !== void 0 && expected !== digest3 || revisionHeld(active2, file2, digest3))
     throw new PlanRevisionHeld();
   if (active2.plan_sync_holds || active2.plan_push_queue) {
     const actual = await planSpelling(file2);
-    if (actual !== file2 && revisionHeld(active2, actual, digest2)) throw new PlanRevisionHeld();
+    if (actual !== file2 && revisionHeld(active2, actual, digest3)) throw new PlanRevisionHeld();
   }
 }
 function withCopy(previous, entry, directory) {
   const copies = previous?.document_id === entry.document_id ? previous.plan_copy_hashes : {};
   return { ...entry, plan_copy_hashes: { ...copies, [directory]: entry.content_hash } };
 }
-function matchesSync(entry, directory, digest2) {
-  return entry?.content_hash === digest2 || entry?.plan_copy_hashes?.[directory] === digest2;
+function matchesSync(entry, directory, digest3) {
+  return entry?.content_hash === digest3 || entry?.plan_copy_hashes?.[directory] === digest3;
 }
 function resolveTargetDocId(stateEntry, binding) {
   return stateEntry?.document_id || binding?.documentId || void 0;
