@@ -9350,7 +9350,7 @@ var init_current_work = __esm({
   }
 });
 
-// packages/shared/dist/conversation-context.js
+// packages/shared/dist/owner-turns.js
 function isSessionCancellation(task) {
   return /^(?:stop(?: this task)?|cancel (?:it|this task))[.!]*$/i.test(task.trim());
 }
@@ -9358,11 +9358,9 @@ function isReferenceOnlyTurn(task) {
   return REFERENCE_ONLY_TURN_PATTERNS.some((pattern) => pattern.test(task.trim()));
 }
 var STATUS_REQUEST, REFERENCE_ONLY_TURN_PATTERNS;
-var init_conversation_context = __esm({
-  "packages/shared/dist/conversation-context.js"() {
+var init_owner_turns = __esm({
+  "packages/shared/dist/owner-turns.js"() {
     "use strict";
-    init_goal_criteria();
-    init_current_work();
     STATUS_REQUEST = /^\s*(?:what(?: is|['’]?s)? (?:next|left|remaining|the status)|what else is (?:left|remaining)|where (?:are we|did we leave off|does (?:this|it) stand)|status(?: update)?|how (?:are we doing|is it going))(?: please)?\s*[?.!]*$/i;
     REFERENCE_ONLY_TURN_PATTERNS = [
       /^\s*(yes|no|yeah|yep|nope|ok|okay|sure|right|sounds good|got it)\s*[?.!]*$/i,
@@ -9387,10 +9385,11 @@ function sessionCorrectionsFit(quotes) {
 }
 function labelledOwnerTurn(message) {
   const text2 = message.trim();
-  const label = /^(objective|new objective|correction(?: for [\p{L}\p{N}_.#-]{1,64})?):[ \t]+/iu.exec(text2);
+  const label = OWNER_LABEL.exec(text2);
   if (!label || text2.length > 600 || /[\r\n\u2028\u2029<>?？\x00-\x1f]/u.test(text2)) return null;
   const body = text2.slice(label[0].length);
-  if (body.length < 12 || !new RegExp("^\\p{L}", "u").test(body) || /(?:objective|correction|task|goal|assistant|system|user)\s*:|\[redacted\b/i.test(body) || /^(?:cancel|stop|withdraw|retract|approve|approved|deploy|ship|release|merge)\b/i.test(body) || containsConversationEvidence(body) || isDependentOwnerTurn(body) || redactSecretShapes(text2).redacted !== text2)
+  const restriction = label[1].toLowerCase().startsWith("correction") && isRestrictionBody(body);
+  if (!restriction && (body.length < 12 || isDependentOwnerTurn(body)) || !new RegExp("^\\p{L}", "u").test(body) || /(?:objective|correction|task|goal|assistant|system|user)\s*:|\[redacted\b/i.test(body) || /^(?:cancel|stop|withdraw|retract|approve|approved|deploy|ship|release|merge)\b/i.test(body) || containsConversationEvidence(body) || redactSecretShapes(text2).redacted !== text2)
     return null;
   return { text: text2, label: label[1].toLowerCase() };
 }
@@ -9428,13 +9427,28 @@ function explicitOwnerSelection(input) {
 function hasOwnerLabel(message) {
   return /^(?:new objective|objective|correction(?: for [^:\r\n]{1,64})?):/i.test(message.trim());
 }
+function isRestrictionBody(message) {
+  if (message.length > 240 || /[\r\n\u2028\u2029]/.test(message)) return false;
+  return message.split(/(?<=[.!]) +/).every((part) => RESTRICTION.test(part));
+}
+function isWholeConstraint(message) {
+  if (isRestrictionBody(message)) return true;
+  if (message.length > 240) return false;
+  const label = OWNER_LABEL.exec(message);
+  return !!label && label[1].toLowerCase().startsWith("correction") && isRestrictionBody(message.slice(label[0].length)) && !redactSecretShapes(message).changed;
+}
+function restrictionThenReference(body) {
+  const clauses = body.split(/(?<=[.!]) +/);
+  const last = clauses.pop();
+  return clauses.length > 0 && isReferenceOnlyTurn(last) && clauses.every((c) => RESTRICTION.test(c));
+}
 function isSessionConstraintTurn(message) {
-  return WHOLE_TURN_CONSTRAINT.test(message.trim()) || WITHDRAW_CORRECTION.test(message.trim()) && !/[\r\n\u2028\u2029]/.test(message.trim());
+  return isWholeConstraint(message.trim()) || WITHDRAW_CORRECTION.test(message.trim()) && !/[\r\n\u2028\u2029]/.test(message.trim());
 }
 function isDependentOwnerTurn(message) {
   const text2 = message.trim();
   const body = text2.replace(/^(?:new objective|objective|new task|task|goal):[ \t]*/i, "");
-  return !body || /^correction(?: for [^:\r\n]{1,64})?:/i.test(body) || isSessionConstraintTurn(body) || isReferenceOnlyTurn(body);
+  return !body || /^correction(?: for [^:\r\n]{1,64})?:/i.test(body) || isSessionConstraintTurn(body) || restrictionThenReference(body) || isReferenceOnlyTurn(body);
 }
 function hasConfirmedObjective(previous) {
   return !!previous?.objective && !previous.uncertain && !previous.pending_overflow && !previous.pending_messages.length;
@@ -9510,13 +9524,13 @@ function parseSessionContextSelection(raw, input) {
   ) && !hasOwnerLabel(text2);
   if (proposal.action !== "retain" && nested(selected))
     throw new Error("embedded labels cannot change the objective");
-  if (proposal.action === "clear" && proposal.quote && !WHOLE_TURN_CONSTRAINT.test(selected) && (proposal.quote !== selected || !isSessionCancellation(selected) && !/^(?:(?:this|the) (?:task|work|request) is (?:complete|finished|cancelled|canceled)|(?:please )?(?:cancel|stop) (?:the|this) (?:task|request|work))[.!]?$/i.test(
+  if (proposal.action === "clear" && proposal.quote && !isWholeConstraint(selected) && (proposal.quote !== selected || !isSessionCancellation(selected) && !/^(?:(?:this|the) (?:task|work|request) is (?:complete|finished|cancelled|canceled)|(?:please )?(?:cancel|stop) (?:the|this) (?:task|request|work))[.!]?$/i.test(
     selected
   )))
     throw new Error("cancellation requires a complete owner instruction");
   if (input.short_corrections && hasConfirmedObjective(input.previous) && labelledOwnerTurn(input.user_message)?.label.startsWith("correction"))
     throw new SessionContextCapacityError();
-  if (proposal.action !== "retain" && WHOLE_TURN_CONSTRAINT.test(messageAt(proposal.quote_source)?.trim() ?? ""))
+  if (proposal.action !== "retain" && isWholeConstraint(messageAt(proposal.quote_source)?.trim() ?? ""))
     throw new Error("constraint cannot change the objective");
   if (proposal.action === "replace" && (isDependentOwnerTurn(selected) || isDependentOwnerTurn(proposal.quote)))
     throw new Error("a reference or constraint cannot change the objective");
@@ -9553,12 +9567,20 @@ function parseSessionContextSelection(raw, input) {
       throw new Error("correction predates the new objective");
     if (quote.length < 12 && !input.short_corrections)
       throw new Error("short correction requires client support");
-    if ((quote.length < 12 || WHOLE_TURN_CONSTRAINT.test(message.trim())) && message.trim() !== quote)
+    if ((quote.length < 12 || isWholeConstraint(message.trim())) && message.trim() !== quote)
       throw new Error("short correction requires a complete owner message and client support");
     if (inspect(message).contains(quote))
       throw new Error("quoted conversation cannot establish owner corrections");
     return { correction, turn: source === "current" ? 3 : source, offset: offset2 };
   });
+  if (input.short_corrections && proposal.action === "retain" && input.previous?.objective && input.previous.pending_messages.length) {
+    const check2 = (text2, turn) => {
+      if (isWholeConstraint(text2.trim()) && !ordered.some((item) => item.turn === turn))
+        throw new Error("retained owner restriction missing from recovery");
+    };
+    input.previous.pending_messages.forEach(check2);
+    check2(input.user_message, 3);
+  }
   proposal.corrections = ordered.sort((a, b) => a.turn - b.turn || a.offset - b.offset).map(({ correction }) => correction);
   return proposal;
 }
@@ -9580,7 +9602,7 @@ function explicitSessionCorrectionWithdrawal(ownerMessage, previous) {
 function explicitSessionConstraint(ownerMessage, previous) {
   if (!hasConfirmedObjective(previous)) return null;
   const quote = ownerMessage.trim();
-  if (!WHOLE_TURN_CONSTRAINT.test(quote)) return null;
+  if (!isWholeConstraint(quote)) return null;
   return { action: "retain", corrections: [{ quote, source: "current" }], processed_pending: 0 };
 }
 function explicitSessionCancellation(ownerMessage, previous) {
@@ -9697,14 +9719,14 @@ function applySessionContextProposal(previous, raw, ownerMessage, sourceHash, ev
     pending_overflow: false
   });
 }
-var SourceHash, QuoteSource, Correction, PENDING_OWNER_TEXT_MAX, MAX_CORRECTION_SOURCES, SessionContextCapacityError, SessionContextSchema, SESSION_CAPTURE_MESSAGE_MAX_CHARS, SESSION_CAPTURE_REQUEST_MAX_BYTES, SessionContextCaptureRequestSchema, SessionContextProposalSchema, WITHDRAW_CORRECTION, WHOLE_TURN_CONSTRAINT, SPEAKER, PLAN, REPORTED, REFERENCE_TAG;
+var SourceHash, QuoteSource, Correction, PENDING_OWNER_TEXT_MAX, MAX_CORRECTION_SOURCES, SessionContextCapacityError, SessionContextSchema, SESSION_CAPTURE_MESSAGE_MAX_CHARS, SESSION_CAPTURE_REQUEST_MAX_BYTES, SessionContextCaptureRequestSchema, SessionContextProposalSchema, OWNER_LABEL, WITHDRAW_CORRECTION, RESTRICTION, SPEAKER, PLAN, REPORTED, REFERENCE_TAG;
 var init_session_context = __esm({
   "packages/shared/dist/session-context.js"() {
     "use strict";
     init_zod();
     init_constants();
     init_redact();
-    init_conversation_context();
+    init_owner_turns();
     SourceHash = external_exports.string().regex(/^[a-f0-9]{64}$/);
     QuoteSource = external_exports.union([external_exports.literal("current"), external_exports.number().int().min(0).max(2)]);
     Correction = external_exports.string().min(3).max(240).refine(
@@ -9757,12 +9779,25 @@ var init_session_context = __esm({
       processed_pending: external_exports.number().int().min(0).max(3).optional(),
       corrections: external_exports.array(external_exports.union([Correction, external_exports.object({ quote: Correction, source: QuoteSource }).strict()])).max(4)
     }).strict();
+    OWNER_LABEL = /^(objective|new objective|correction(?: for [\p{L}\p{N}_.#-]{1,64})?): +/iu;
     WITHDRAW_CORRECTION = /^(?:withdraw|retract) (?:the )?correction:[ \t]*/i;
-    WHOLE_TURN_CONSTRAINT = /^(?:no (?:deploy(?:s|ments?)?|builds?|edits?|writes?|changes?|releases?|merges?|push(?:es)?|deletions?|deletes?|commits?|sends?|emails?)|(?:read|analysis|review)[ -]only)[!.]?$/i;
+    RESTRICTION = /^(?:no (?:deploy(?:s|ments?)?|builds?|edits?|writes?|changes?|releases?|merges?|push(?:es)?|deletions?|deletes?|commits?|sends?|emails?|tools?|estimates?|lookups?|searches|actions?|rounding|guesses|projections?|forecasts?|approximations?|tools(?:, edits,?)? (?:and|or) (?:edits|actions|lookups|searches))|(?:do not|don['’]t) (?:use tools|edit|estimate|search|look anything up)|(?:read|analysis|review)[ -]only)[!.]?$/i;
     SPEAKER = /^[*_]{0,2}(assistant|agent|claude|codex|chatgpt|system|developer|tool|user|human|owner|you)[*_]{0,2}\s*[:：]/i;
     PLAN = /\bI(?:['’]ll| will|(?:['’]m| am) (?:now )?(?:going to|moving|checking|reviewing|looking|implementing|updating|adding|running|testing|changing|fixing|switching|using|building|tracing))\b/i;
     REPORTED = /\b(?:assistant|agent|claude|codex|chatgpt|you)\s+(?:said|wrote|replied|responded|answered)\b/i;
     REFERENCE_TAG = /<\/?(?:example|transcript|conversation|assistant|user|system|developer|tool|blockquote)\b[^<>]*>/gi;
+  }
+});
+
+// packages/shared/dist/conversation-context.js
+var init_conversation_context = __esm({
+  "packages/shared/dist/conversation-context.js"() {
+    "use strict";
+    init_goal_criteria();
+    init_current_work();
+    init_session_context();
+    init_owner_turns();
+    init_owner_turns();
   }
 });
 
@@ -30048,7 +30083,7 @@ function agentDevice() {
 var cachedAgentVersion = null;
 function agentVersion() {
   if (cachedAgentVersion) return cachedAgentVersion;
-  cachedAgentVersion = "0.2.131";
+  cachedAgentVersion = "0.2.132";
   return cachedAgentVersion;
 }
 function agentCapabilities() {

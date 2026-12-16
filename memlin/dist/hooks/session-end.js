@@ -9114,16 +9114,14 @@ var init_current_work = __esm({
   }
 });
 
-// packages/shared/dist/conversation-context.js
+// packages/shared/dist/owner-turns.js
 function isReferenceOnlyTurn(task) {
   return REFERENCE_ONLY_TURN_PATTERNS.some((pattern) => pattern.test(task.trim()));
 }
 var STATUS_REQUEST, REFERENCE_ONLY_TURN_PATTERNS;
-var init_conversation_context = __esm({
-  "packages/shared/dist/conversation-context.js"() {
+var init_owner_turns = __esm({
+  "packages/shared/dist/owner-turns.js"() {
     "use strict";
-    init_goal_criteria();
-    init_current_work();
     STATUS_REQUEST = /^\s*(?:what(?: is|['’]?s)? (?:next|left|remaining|the status)|what else is (?:left|remaining)|where (?:are we|did we leave off|does (?:this|it) stand)|status(?: update)?|how (?:are we doing|is it going))(?: please)?\s*[?.!]*$/i;
     REFERENCE_ONLY_TURN_PATTERNS = [
       /^\s*(yes|no|yeah|yep|nope|ok|okay|sure|right|sounds good|got it)\s*[?.!]*$/i,
@@ -9153,7 +9151,7 @@ var init_session_context = __esm({
     init_zod();
     init_constants();
     init_redact();
-    init_conversation_context();
+    init_owner_turns();
     SourceHash = external_exports.string().regex(/^[a-f0-9]{64}$/);
     QuoteSource = external_exports.union([external_exports.literal("current"), external_exports.number().int().min(0).max(2)]);
     Correction = external_exports.string().min(3).max(240).refine(
@@ -9201,6 +9199,18 @@ var init_session_context = __esm({
       processed_pending: external_exports.number().int().min(0).max(3).optional(),
       corrections: external_exports.array(external_exports.union([Correction, external_exports.object({ quote: Correction, source: QuoteSource }).strict()])).max(4)
     }).strict();
+  }
+});
+
+// packages/shared/dist/conversation-context.js
+var init_conversation_context = __esm({
+  "packages/shared/dist/conversation-context.js"() {
+    "use strict";
+    init_goal_criteria();
+    init_current_work();
+    init_session_context();
+    init_owner_turns();
+    init_owner_turns();
   }
 });
 
@@ -27440,7 +27450,7 @@ function agentDevice() {
 var cachedAgentVersion = null;
 function agentVersion() {
   if (cachedAgentVersion) return cachedAgentVersion;
-  cachedAgentVersion = "0.2.131";
+  cachedAgentVersion = "0.2.132";
   return cachedAgentVersion;
 }
 function agentCapabilities() {

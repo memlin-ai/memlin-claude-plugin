@@ -8984,14 +8984,50 @@ var init_research_sources = __esm({
 });
 
 // packages/shared/dist/current-work.js
+function trim(s, max = MAX_FIELD_CHARS) {
+  const t = (s ?? "").trim();
+  if (!t) return void 0;
+  return t.length <= max ? t : `${t.slice(0, max - 1).trimEnd()}\u2026`;
+}
+function sectionFromWorkingMemory(body, heading, max = MAX_FIELD_CHARS) {
+  const lines = body.split("\n");
+  const label = heading.toLowerCase();
+  const start = lines.findIndex((line) => line.trimEnd().toLowerCase() === "## " + label);
+  if (start < 0) return void 0;
+  if (["owner objective", "owner corrections", "current task"].includes(label)) {
+    const earlier = lines.slice(0, start);
+    if (earlier.some((line) => /^## (?:Latest exchange|Agent progress\b)/i.test(line)))
+      return void 0;
+    if (label === "owner objective" && earlier.some((line) => line.startsWith("## ")))
+      return void 0;
+  }
+  const rest = [];
+  for (let i = start + 1; i < lines.length; i += 1) {
+    if (lines[i].startsWith("## ")) break;
+    rest.push(lines[i]);
+  }
+  return trim(rest.join("\n"), max);
+}
+function ownerCorrectionsFromWorkingMemory(body) {
+  const [header, objective, corrections, rest] = body.split(/^## /m, 4);
+  if (!header || !/^- context_format: owner_quotes_v1$/m.test(header) || /^(?:Objective update was not confirmed\.|- task_state: cancelled)/m.test(header) || !objective?.startsWith("Owner objective\n") || !corrections?.startsWith("Owner corrections\n") || rest !== void 0 && !/^(?:Current task|Latest exchange|Agent progress \(unverified\))(?:\n|$)/.test(rest))
+    return void 0;
+  const original = objective.slice("Owner objective\n".length).trim();
+  const block = corrections.slice("Owner corrections\n".length).trim();
+  if (!original || original.length > 600 || !block || block.length > OWNER_CORRECTIONS_MAX_CHARS || !block.split("\n").every((line) => line.startsWith("> ")) || !/^> \S/m.test(block))
+    return void 0;
+  return block;
+}
+var MAX_FIELD_CHARS;
 var init_current_work = __esm({
   "packages/shared/dist/current-work.js"() {
     "use strict";
     init_constants();
+    MAX_FIELD_CHARS = 400;
   }
 });
 
-// packages/shared/dist/conversation-context.js
+// packages/shared/dist/owner-turns.js
 function isStatusRequest(task) {
   return STATUS_REQUEST.test(task) || FOLLOW_UP_STATUS.test(task.trim());
 }
@@ -9005,12 +9041,10 @@ function needsSessionRecall(task) {
   const text2 = task.trim();
   return isReferenceOnlyTurn(text2) || FOLLOW_UP_STATUS.test(text2) || FOLLOW_UP_ALL.test(text2) || FOLLOW_UP_IF_OPEN.test(text2);
 }
-var STATUS_REQUEST, FOLLOW_UP_STATUS, FOLLOW_UP_ALL, FOLLOW_UP_IF_OPEN, REFERENCE_ONLY_TURN_PATTERNS, CONVERSATION_RECOVERY_TASK;
-var init_conversation_context = __esm({
-  "packages/shared/dist/conversation-context.js"() {
+var STATUS_REQUEST, FOLLOW_UP_STATUS, FOLLOW_UP_ALL, FOLLOW_UP_IF_OPEN, REFERENCE_ONLY_TURN_PATTERNS;
+var init_owner_turns = __esm({
+  "packages/shared/dist/owner-turns.js"() {
     "use strict";
-    init_goal_criteria();
-    init_current_work();
     STATUS_REQUEST = /^\s*(?:what(?: is|['’]?s)? (?:next|left|remaining|the status)|what else is (?:left|remaining)|where (?:are we|did we leave off|does (?:this|it) stand)|status(?: update)?|how (?:are we doing|is it going))(?: please)?\s*[?.!]*$/i;
     FOLLOW_UP_STATUS = /^what(?: is|['’]?s)? next then(?: please)?[?.!]*$/i;
     FOLLOW_UP_ALL = /^(?:(?:yes|ok|okay)[,;:]?\s+)?(?:please\s+)?(?:continue|proceed)(?:\s+with)?\s+all(?:\s+of\s+(?:it|this|that|them))?(?:\s+please)?[?.!]*$/i;
@@ -9026,7 +9060,6 @@ var init_conversation_context = __esm({
       /^\s*(?:(?:yes|ok|okay|sure)[,;:]?\s+)?(?:(?:can|could|would|will)\s+you\s+)?(?:please\s+)?(?:go ahead and )?(?:continue|proceed|keep going|go on)(?:\s+(?:with|on)\s+(?:it|that|this|them|the same)(?:\s+(?:fix|task|work))?)?(?:\s+please)?\s*[?.!]*$/i,
       /^\s*(the (first|second|third|last|other) one|option\s+(one|two|three|[1-3]))\s*[?.!]*$/i
     ];
-    CONVERSATION_RECOVERY_TASK = "Conversation recovery: current objective, owner corrections, saved progress, applicable process, next action and unresolved questions for this session.";
   }
 });
 
@@ -9040,13 +9073,28 @@ function sessionCorrectionsFit(quotes) {
 function hasOwnerLabel(message) {
   return /^(?:new objective|objective|correction(?: for [^:\r\n]{1,64})?):/i.test(message.trim());
 }
+function isRestrictionBody(message) {
+  if (message.length > 240 || /[\r\n\u2028\u2029]/.test(message)) return false;
+  return message.split(/(?<=[.!]) +/).every((part) => RESTRICTION.test(part));
+}
+function isWholeConstraint(message) {
+  if (isRestrictionBody(message)) return true;
+  if (message.length > 240) return false;
+  const label = OWNER_LABEL.exec(message);
+  return !!label && label[1].toLowerCase().startsWith("correction") && isRestrictionBody(message.slice(label[0].length)) && !redactSecretShapes(message).changed;
+}
+function restrictionThenReference(body) {
+  const clauses = body.split(/(?<=[.!]) +/);
+  const last = clauses.pop();
+  return clauses.length > 0 && isReferenceOnlyTurn(last) && clauses.every((c) => RESTRICTION.test(c));
+}
 function isSessionConstraintTurn(message) {
-  return WHOLE_TURN_CONSTRAINT.test(message.trim()) || WITHDRAW_CORRECTION.test(message.trim()) && !/[\r\n\u2028\u2029]/.test(message.trim());
+  return isWholeConstraint(message.trim()) || WITHDRAW_CORRECTION.test(message.trim()) && !/[\r\n\u2028\u2029]/.test(message.trim());
 }
 function isDependentOwnerTurn(message) {
   const text2 = message.trim();
   const body = text2.replace(/^(?:new objective|objective|new task|task|goal):[ \t]*/i, "");
-  return !body || /^correction(?: for [^:\r\n]{1,64})?:/i.test(body) || isSessionConstraintTurn(body) || isReferenceOnlyTurn(body);
+  return !body || /^correction(?: for [^:\r\n]{1,64})?:/i.test(body) || isSessionConstraintTurn(body) || restrictionThenReference(body) || isReferenceOnlyTurn(body);
 }
 function conversationEvidence(message) {
   const lines = message.split(/\r\n|[\r\n\u2028\u2029]/);
@@ -9111,14 +9159,14 @@ function explicitSessionCancellation(ownerMessage, previous) {
     processed_pending: previous?.pending_messages.length ?? 0
   };
 }
-var SourceHash, QuoteSource, Correction, PENDING_OWNER_TEXT_MAX, MAX_CORRECTION_SOURCES, SessionContextSchema, SESSION_CAPTURE_MESSAGE_MAX_CHARS, SESSION_CAPTURE_REQUEST_MAX_BYTES, SessionContextCaptureRequestSchema, SessionContextProposalSchema, WITHDRAW_CORRECTION, WHOLE_TURN_CONSTRAINT, SPEAKER, PLAN, REPORTED, REFERENCE_TAG;
+var SourceHash, QuoteSource, Correction, PENDING_OWNER_TEXT_MAX, MAX_CORRECTION_SOURCES, SessionContextSchema, SESSION_CAPTURE_MESSAGE_MAX_CHARS, SESSION_CAPTURE_REQUEST_MAX_BYTES, SessionContextCaptureRequestSchema, SessionContextProposalSchema, OWNER_LABEL, WITHDRAW_CORRECTION, RESTRICTION, SPEAKER, PLAN, REPORTED, REFERENCE_TAG;
 var init_session_context = __esm({
   "packages/shared/dist/session-context.js"() {
     "use strict";
     init_zod();
     init_constants();
     init_redact();
-    init_conversation_context();
+    init_owner_turns();
     SourceHash = external_exports.string().regex(/^[a-f0-9]{64}$/);
     QuoteSource = external_exports.union([external_exports.literal("current"), external_exports.number().int().min(0).max(2)]);
     Correction = external_exports.string().min(3).max(240).refine(
@@ -9166,12 +9214,53 @@ var init_session_context = __esm({
       processed_pending: external_exports.number().int().min(0).max(3).optional(),
       corrections: external_exports.array(external_exports.union([Correction, external_exports.object({ quote: Correction, source: QuoteSource }).strict()])).max(4)
     }).strict();
+    OWNER_LABEL = /^(objective|new objective|correction(?: for [\p{L}\p{N}_.#-]{1,64})?): +/iu;
     WITHDRAW_CORRECTION = /^(?:withdraw|retract) (?:the )?correction:[ \t]*/i;
-    WHOLE_TURN_CONSTRAINT = /^(?:no (?:deploy(?:s|ments?)?|builds?|edits?|writes?|changes?|releases?|merges?|push(?:es)?|deletions?|deletes?|commits?|sends?|emails?)|(?:read|analysis|review)[ -]only)[!.]?$/i;
+    RESTRICTION = /^(?:no (?:deploy(?:s|ments?)?|builds?|edits?|writes?|changes?|releases?|merges?|push(?:es)?|deletions?|deletes?|commits?|sends?|emails?|tools?|estimates?|lookups?|searches|actions?|rounding|guesses|projections?|forecasts?|approximations?|tools(?:, edits,?)? (?:and|or) (?:edits|actions|lookups|searches))|(?:do not|don['’]t) (?:use tools|edit|estimate|search|look anything up)|(?:read|analysis|review)[ -]only)[!.]?$/i;
     SPEAKER = /^[*_]{0,2}(assistant|agent|claude|codex|chatgpt|system|developer|tool|user|human|owner|you)[*_]{0,2}\s*[:：]/i;
     PLAN = /\bI(?:['’]ll| will|(?:['’]m| am) (?:now )?(?:going to|moving|checking|reviewing|looking|implementing|updating|adding|running|testing|changing|fixing|switching|using|building|tracing))\b/i;
     REPORTED = /\b(?:assistant|agent|claude|codex|chatgpt|you)\s+(?:said|wrote|replied|responded|answered)\b/i;
     REFERENCE_TAG = /<\/?(?:example|transcript|conversation|assistant|user|system|developer|tool|blockquote)\b[^<>]*>/gi;
+  }
+});
+
+// packages/shared/dist/conversation-context.js
+function requestsNoToolUse(task, checkpoint) {
+  const restriction = /\b(?:no (?:external )?(?:tools?|lookups?|search(?:es)?)|(?:do not|don['’]t|never) (?:search|look (?:(?:anything|it|that|this) )?up|(?:use|call|invoke|run) (?:any )?(?:external )?tools?)|without (?:using )?(?:any )?tools?)\b/i;
+  if (restriction.test(task)) return true;
+  const followUp = task === CONVERSATION_RECOVERY_TASK || needsSessionRecall(task) || task.trim() !== "" && isDependentOwnerTurn(task);
+  if (!checkpoint || !followUp || isCancelledCheckpoint(checkpoint) || isUnconfirmedCheckpoint(checkpoint)) return false;
+  return restriction.test(confirmedOwnerQuotes(checkpoint));
+}
+function confirmedOwnerQuotes(checkpoint) {
+  return /^- context_format: owner_quotes_v1$/m.test(checkpoint.body.split(/^## /m, 1)[0]) && !/^## (?:Unprocessed owner messages|Earlier (?:corrections|objective) \(unconfirmed\))/m.test(
+    checkpoint.body
+  ) ? [
+    sectionFromWorkingMemory(checkpoint.body, "Owner objective", 600),
+    ownerCorrectionsFromWorkingMemory(checkpoint.body)
+  ].join("\n") : "";
+}
+function isCancelledCheckpoint(checkpoint) {
+  const header = /^# Session working memory\r?\n\r?\n- session_id: `([^`/\r\n]+)`\r?\n- updated_at: \S+\r?\n- task_state: cancelled(?:\r?\n|$)/.exec(
+    checkpoint.body
+  );
+  return header !== null && checkpoint.citation.path === `sessions/${header[1]}/working.md`;
+}
+function isUnconfirmedCheckpoint(checkpoint) {
+  const { body } = checkpoint;
+  const header = body.split(/^## /m, 1)[0];
+  return /^Objective update was not confirmed\./m.test(header) || /^- context_format: owner_quotes_v1$/m.test(header) && /^## Owner corrections$/m.test(body) && !ownerCorrectionsFromWorkingMemory(body);
+}
+var CONVERSATION_RECOVERY_TASK;
+var init_conversation_context = __esm({
+  "packages/shared/dist/conversation-context.js"() {
+    "use strict";
+    init_goal_criteria();
+    init_current_work();
+    init_session_context();
+    init_owner_turns();
+    init_owner_turns();
+    CONVERSATION_RECOVERY_TASK = "Conversation recovery: current objective, owner corrections, saved progress, applicable process, next action and unresolved questions for this session.";
   }
 });
 
@@ -28928,7 +29017,7 @@ function agentDevice() {
 var cachedAgentVersion = null;
 function agentVersion() {
   if (cachedAgentVersion) return cachedAgentVersion;
-  cachedAgentVersion = "0.2.131";
+  cachedAgentVersion = "0.2.132";
   return cachedAgentVersion;
 }
 function agentCapabilities() {
@@ -30635,7 +30724,7 @@ function log(msg) {
 }
 
 // packages/plugin-core/dist/pending-bundle.js
-var COMPACT_RECALL_GUIDANCE = "Partial context. Missing objective, corrections or evidence? Use memlin_search_memory per topic in this project, then memlin_get_document. Denied/unavailable \u2260 empty.";
+var COMPACT_RECALL_GUIDANCE = "Partial context. Missing objective, corrections, evidence? If allowed, use memlin_search_memory per topic (project) + memlin_get_document. Denied/unavailable \u2260 empty.";
 var PROTECTED_CHECKPOINT_MESSAGE = "The saved session memory is protected. It may be held for review, rejected, archived or superseded. Memlin will not overwrite it. Do not resume a task from earlier messages or project activity. Follow the latest explicit owner instructions. To resume saving progress, start a new session and restate the current objective.";
 var PENDING_BUNDLE_MAX_AGE_MS = 10 * 60 * 1e3;
 function pendingBundlePath() {
@@ -31015,7 +31104,7 @@ async function runResolveWithBudget(opts) {
 }
 function buildNoContextLine(reason, exitCode) {
   const text2 = {
-    no_prompt: "the host passed the hook no readable prompt. Call memlin_resolve_task if this task needs project context.",
+    no_prompt: "the host passed the hook no readable prompt. If allowed, call memlin_resolve_task if this task needs project context.",
     ignorable_prompt: "not resolved for a greeting, acknowledgement or host command.",
     signed_out: "Memlin is signed out on this machine. Tell the user to sign in through Companion or run `memlin login`.",
     account_refused: "Memlin refused this workspace for the signed-in account. Run `memlin status` for the reason.",
@@ -31048,8 +31137,8 @@ ${bundle.rendered}
     "<memlin-resolved-context>",
     "# Auto-resolved by Memlin \u2014 selected project context. Apply applicable skills; honor",
     "# approved goals and required/pinned decisions/directives; use other decisions as cited",
-    "# context; validate schemas; cite sources. Do not duplicate this automatic resolve.",
-    "# Targeted memlin_search_memory and memlin_get_document remain available for missing context.",
+    "# context. Validate schemas. Cite sources used. Do not duplicate this automatic resolve.",
+    "# If permitted, memlin_search_memory and memlin_get_document remain available for missing context.",
     "",
     bundle.rendered,
     "</memlin-resolved-context>"
@@ -31073,6 +31162,7 @@ function boundClaudeHookContext(context) {
 
 // packages/plugin-core/dist/cli/compile-bundle.js
 init_dist();
+var RESTRICTED_RECALL_GUIDANCE = "Partial context. Respect tool restrictions. Report missing evidence if it affects the answer. Missing context does not imply empty memory.";
 function formatCitation(c) {
   const parts = [];
   parts.push(c.citation.path ?? "(no path)");
@@ -31325,7 +31415,7 @@ function compileCheckpointProjectGuidance(result, host, reason) {
       explanations[reason],
       "An earlier task may have changed or been cancelled. Never infer an objective or approval from these rules or from past activity. Follow the latest explicit owner instructions. If unclear, ask for the current objective."
     ],
-    COMPACT_RECALL_GUIDANCE,
+    active2?.some((message) => requestsNoToolUse(message)) ? RESTRICTED_RECALL_GUIDANCE : COMPACT_RECALL_GUIDANCE,
     ...core.length ? [renderRequiredCore(core, status, reason === "standing_project")] : [],
     ...pins.length ? [renderPinned(pins, reason === "standing_project")] : []
   ].join("\n");
@@ -39111,7 +39201,7 @@ var PLUGIN_RUNTIME_TIMEOUT_MS = 150;
 var VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:[-+][0-9A-Za-z.-]+)?$/;
 var HOSTS3 = /* @__PURE__ */ new Set(["cursor", "antigravity", "codex", "claude-code", "windsurf", "vscode"]);
 function ownVersion() {
-  const version3 = "0.2.131";
+  const version3 = "0.2.132";
   return typeof version3 === "string" && VERSION.test(version3) ? version3 : null;
 }
 async function reportPluginRuntime(report) {

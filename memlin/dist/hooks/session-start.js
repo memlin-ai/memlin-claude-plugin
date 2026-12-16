@@ -9341,16 +9341,14 @@ var init_current_work = __esm({
   }
 });
 
-// packages/shared/dist/conversation-context.js
+// packages/shared/dist/owner-turns.js
 function isReferenceOnlyTurn(task) {
   return REFERENCE_ONLY_TURN_PATTERNS.some((pattern) => pattern.test(task.trim()));
 }
-var STATUS_REQUEST, REFERENCE_ONLY_TURN_PATTERNS, CONVERSATION_RECOVERY_TASK;
-var init_conversation_context = __esm({
-  "packages/shared/dist/conversation-context.js"() {
+var STATUS_REQUEST, REFERENCE_ONLY_TURN_PATTERNS;
+var init_owner_turns = __esm({
+  "packages/shared/dist/owner-turns.js"() {
     "use strict";
-    init_goal_criteria();
-    init_current_work();
     STATUS_REQUEST = /^\s*(?:what(?: is|['’]?s)? (?:next|left|remaining|the status)|what else is (?:left|remaining)|where (?:are we|did we leave off|does (?:this|it) stand)|status(?: update)?|how (?:are we doing|is it going))(?: please)?\s*[?.!]*$/i;
     REFERENCE_ONLY_TURN_PATTERNS = [
       /^\s*(yes|no|yeah|yep|nope|ok|okay|sure|right|sounds good|got it)\s*[?.!]*$/i,
@@ -9363,7 +9361,6 @@ var init_conversation_context = __esm({
       /^\s*(?:(?:yes|ok|okay|sure)[,;:]?\s+)?(?:(?:can|could|would|will)\s+you\s+)?(?:please\s+)?(?:go ahead and )?(?:continue|proceed|keep going|go on)(?:\s+(?:with|on)\s+(?:it|that|this|them|the same)(?:\s+(?:fix|task|work))?)?(?:\s+please)?\s*[?.!]*$/i,
       /^\s*(the (first|second|third|last|other) one|option\s+(one|two|three|[1-3]))\s*[?.!]*$/i
     ];
-    CONVERSATION_RECOVERY_TASK = "Conversation recovery: current objective, owner corrections, saved progress, applicable process, next action and unresolved questions for this session.";
   }
 });
 
@@ -9381,7 +9378,7 @@ var init_session_context = __esm({
     init_zod();
     init_constants();
     init_redact();
-    init_conversation_context();
+    init_owner_turns();
     SourceHash = external_exports.string().regex(/^[a-f0-9]{64}$/);
     QuoteSource = external_exports.union([external_exports.literal("current"), external_exports.number().int().min(0).max(2)]);
     Correction = external_exports.string().min(3).max(240).refine(
@@ -9429,6 +9426,20 @@ var init_session_context = __esm({
       processed_pending: external_exports.number().int().min(0).max(3).optional(),
       corrections: external_exports.array(external_exports.union([Correction, external_exports.object({ quote: Correction, source: QuoteSource }).strict()])).max(4)
     }).strict();
+  }
+});
+
+// packages/shared/dist/conversation-context.js
+var CONVERSATION_RECOVERY_TASK;
+var init_conversation_context = __esm({
+  "packages/shared/dist/conversation-context.js"() {
+    "use strict";
+    init_goal_criteria();
+    init_current_work();
+    init_session_context();
+    init_owner_turns();
+    init_owner_turns();
+    CONVERSATION_RECOVERY_TASK = "Conversation recovery: current objective, owner corrections, saved progress, applicable process, next action and unresolved questions for this session.";
   }
 });
 
@@ -28156,7 +28167,7 @@ function agentDevice() {
 }
 function agentVersion() {
   if (cachedAgentVersion) return cachedAgentVersion;
-  cachedAgentVersion = "0.2.131";
+  cachedAgentVersion = "0.2.132";
   return cachedAgentVersion;
 }
 function agentCapabilities() {
@@ -32098,7 +32109,7 @@ var PLUGIN_RUNTIME_TIMEOUT_MS = 150;
 var VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:[-+][0-9A-Za-z.-]+)?$/;
 var HOSTS3 = /* @__PURE__ */ new Set(["cursor", "antigravity", "codex", "claude-code", "windsurf", "vscode"]);
 function ownVersion() {
-  const version2 = "0.2.131";
+  const version2 = "0.2.132";
   return typeof version2 === "string" && VERSION.test(version2) ? version2 : null;
 }
 async function reportPluginRuntime(report) {
@@ -32645,7 +32656,7 @@ import crypto7 from "node:crypto";
 import { promises as fs18 } from "node:fs";
 import path28 from "node:path";
 import os22 from "node:os";
-var COMPACT_RECALL_GUIDANCE = "Partial context. Missing objective, corrections or evidence? Use memlin_search_memory per topic in this project, then memlin_get_document. Denied/unavailable \u2260 empty.";
+var COMPACT_RECALL_GUIDANCE = "Partial context. Missing objective, corrections, evidence? If allowed, use memlin_search_memory per topic (project) + memlin_get_document. Denied/unavailable \u2260 empty.";
 var PROTECTED_CHECKPOINT_MESSAGE = "The saved session memory is protected. It may be held for review, rejected, archived or superseded. Memlin will not overwrite it. Do not resume a task from earlier messages or project activity. Follow the latest explicit owner instructions. To resume saving progress, start a new session and restate the current objective.";
 var PENDING_BUNDLE_MAX_AGE_MS = 10 * 60 * 1e3;
 function pendingBundlePath() {
@@ -33006,7 +33017,7 @@ async function runResolveWithBudget(opts) {
 }
 function buildNoContextLine(reason, exitCode) {
   const text2 = {
-    no_prompt: "the host passed the hook no readable prompt. Call memlin_resolve_task if this task needs project context.",
+    no_prompt: "the host passed the hook no readable prompt. If allowed, call memlin_resolve_task if this task needs project context.",
     ignorable_prompt: "not resolved for a greeting, acknowledgement or host command.",
     signed_out: "Memlin is signed out on this machine. Tell the user to sign in through Companion or run `memlin login`.",
     account_refused: "Memlin refused this workspace for the signed-in account. Run `memlin status` for the reason.",
@@ -33039,8 +33050,8 @@ ${bundle.rendered}
     "<memlin-resolved-context>",
     "# Auto-resolved by Memlin \u2014 selected project context. Apply applicable skills; honor",
     "# approved goals and required/pinned decisions/directives; use other decisions as cited",
-    "# context; validate schemas; cite sources. Do not duplicate this automatic resolve.",
-    "# Targeted memlin_search_memory and memlin_get_document remain available for missing context.",
+    "# context. Validate schemas. Cite sources used. Do not duplicate this automatic resolve.",
+    "# If permitted, memlin_search_memory and memlin_get_document remain available for missing context.",
     "",
     bundle.rendered,
     "</memlin-resolved-context>"
