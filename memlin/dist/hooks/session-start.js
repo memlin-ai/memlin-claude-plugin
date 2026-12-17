@@ -27969,6 +27969,36 @@ function conflictsWithSession(value, sessionId) {
 function privateContent(part) {
   return !!(part?.is_private || part?.private || part?.read_only);
 }
+function codexSourceTurn(row, message, chat, sessionId) {
+  const turns = /* @__PURE__ */ new Set();
+  for (const part of [row, message, chat]) {
+    if (!part) continue;
+    for (const key of ["turn_id", "root_turn_id"]) {
+      if (part[key] == null) continue;
+      if (typeof part[key] !== "string" || !part[key].trim()) return null;
+      turns.add(part[key]);
+    }
+  }
+  if (turns.size > 1) return null;
+  for (const raw of [row.metadata, message.metadata]) {
+    if (raw == null) continue;
+    const meta = object2(raw);
+    if (!meta) return null;
+    const source = object2(meta.retained_source);
+    const id = object2(source?.id);
+    if (meta.retained_source != null && (!source || !id || source.complete !== true || typeof message.id !== "string" || !message.id || id.message_id !== message.id || id.role !== message.role || typeof id.turn_id !== "string" || !id.turn_id.trim())) return null;
+    for (const part of [meta, source, id]) {
+      if (!part) continue;
+      if (conflictingOwnerMetadata(part, sessionId) || part.role !== void 0 && part.role !== message.role || part.message_id !== void 0 && part.message_id !== message.id) return null;
+      for (const key of ["turn_id", "root_turn_id"]) {
+        if (part[key] === void 0) continue;
+        if (typeof part[key] !== "string" || !part[key].trim()) return null;
+        turns.add(part[key]);
+      }
+    }
+  }
+  return turns.size > 1 ? null : turns.values().next().value;
+}
 function conflictingOwnerMetadata(part, sessionId) {
   return !!part && (isDelegatedHook(part) || part.harness_injected || part.source_tool_namespace || part.hook || part.isMeta || part.isCompactSummary || part.isVisibleInTranscriptOnly || part.isSynthetic || part.isAutomated || privateContent(part) || conflictsWithSession(part, sessionId));
 }
@@ -28003,7 +28033,9 @@ function parseTranscriptTurn(value, includeHarnessMarker = false, sessionId = nu
   if (message.phase != null && !["commentary", "partial_answer", "final_answer"].includes(message.phase))
     return blocked;
   const metadata = chatMetadata(message);
-  if (metadata === null || [row, message, metadata].some(privateContent)) return blocked;
+  if (metadata === null || [row, message, metadata].some(privateContent) || conflictsWithSession(metadata, sessionId)) return blocked;
+  const codexTurnId = codex ? codexSourceTurn(row, message, metadata, sessionId) : void 0;
+  if (codexTurnId === null) return blocked;
   if (!codex && role === "user" && [row, message, metadata].some((part) => conflictingOwnerMetadata(part, sessionId))) return blocked;
   const attribution = metadata?.content_item_metadata;
   if (attribution !== void 0 && (!Array.isArray(attribution) || !Array.isArray(message.content) || attribution.length !== message.content.length))
@@ -28024,6 +28056,7 @@ function parseTranscriptTurn(value, includeHarnessMarker = false, sessionId = nu
       const source = object2(attribution?.[index]);
       const provenance = object2(source?.provenance);
       if ([part, source, provenance].some(privateContent)) return blocked;
+      if (role === "assistant" && [part, source, provenance].some((item) => conflictsWithSession(item, sessionId))) return blocked;
       if (!codex && role === "assistant" && part.type === "tool_use") {
         unknown2.push(part);
         continue;
@@ -28056,6 +28089,8 @@ function parseTranscriptTurn(value, includeHarnessMarker = false, sessionId = nu
     content,
     phase,
     ownerEvidence,
+    ...codexTurnId ? { codexTurnId } : {},
+    ...ownerEvidence && typeof row.uuid === "string" && row.uuid && typeof message.id === "string" && message.id && row.uuid !== message.id ? { ownerAlias: row.uuid } : {},
     ...typeof message.id === "string" && message.id ? { id: message.id } : typeof row.uuid === "string" && row.uuid ? { id: row.uuid } : {}
   };
 }
@@ -28073,7 +28108,16 @@ var init_transcript = __esm({
   "packages/plugin-core/dist/transcript.js"() {
     "use strict";
     init_delegated();
-    sessionFields = ["sessionId", "session_id", "threadId", "thread_id", "conversationId", "conversation_id"];
+    sessionFields = [
+      "sessionId",
+      "session_id",
+      "threadId",
+      "thread_id",
+      "conversationId",
+      "conversation_id",
+      "trajectoryId",
+      "trajectory_id"
+    ];
     roleLine = /(?:###[^\S\r\n]+(?:user|assistant|tool|system|data|Unattributed context \(not verified owner instructions\))|(?:user|assistant):)[^\S\r\n]*$/im;
     embeddedRole = new RegExp(roleLine, "gim");
     wholeRole = new RegExp("^[^\\S\\r\\n]*" + roleLine.source, "im");
@@ -28773,7 +28817,7 @@ function agentDevice() {
 }
 function agentVersion() {
   if (cachedAgentVersion) return cachedAgentVersion;
-  cachedAgentVersion = "0.2.137";
+  cachedAgentVersion = "0.2.138";
   return cachedAgentVersion;
 }
 function agentCapabilities() {
@@ -32955,7 +32999,7 @@ var PLUGIN_RUNTIME_TIMEOUT_MS = 150;
 var VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:[-+][0-9A-Za-z.-]+)?$/;
 var HOSTS3 = /* @__PURE__ */ new Set(["cursor", "antigravity", "codex", "claude-code", "windsurf", "vscode"]);
 function ownVersion() {
-  const version3 = "0.2.137";
+  const version3 = "0.2.138";
   return typeof version3 === "string" && VERSION.test(version3) ? version3 : null;
 }
 async function reportPluginRuntime(report) {
@@ -38828,7 +38872,7 @@ var nativeId = /^[a-f0-9]{8}-[a-f0-9]{4}-[47][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0
 var object3 = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 var agrees = (v, keys, expected) => keys.every((key) => !(key in v) || v[key] === expected);
 function primary(row, { sessionId, cwd }) {
-  return object3(row) && !isDelegatedHook(row) && !row.isMeta && !row.isCompactSummary && !row.isVisibleInTranscriptOnly && !row.harness_injected && !row.source_tool_namespace && !row.isSynthetic && !row.isAutomated && !row.isBackground && !row.is_background && !row.is_private && !row.private && !row.read_only && agrees(row, ["session_id", "sessionId", "thread_id", "threadId", "conversation_id", "conversationId"], sessionId) && agrees(row, ["cwd"], cwd);
+  return object3(row) && !isDelegatedHook(row) && !row.isMeta && !row.isCompactSummary && !row.isVisibleInTranscriptOnly && !row.harness_injected && !row.source_tool_namespace && !row.isSynthetic && !row.isAutomated && !row.isBackground && !row.is_background && !row.is_private && !row.private && !row.read_only && !conflictsWithSession(row, sessionId) && agrees(row, ["cwd"], cwd);
 }
 function decode(line) {
   const value = JSON.parse(line);

@@ -28071,7 +28071,16 @@ function sessionIdFromTranscriptPath(p) {
 function object2(value) {
   return value && typeof value === "object" && !Array.isArray(value) ? value : null;
 }
-var sessionFields = ["sessionId", "session_id", "threadId", "thread_id", "conversationId", "conversation_id"];
+var sessionFields = [
+  "sessionId",
+  "session_id",
+  "threadId",
+  "thread_id",
+  "conversationId",
+  "conversation_id",
+  "trajectoryId",
+  "trajectory_id"
+];
 function conflictsWithSession(value, sessionId) {
   const row = object2(value);
   if (!sessionId || !row) return false;
@@ -28079,6 +28088,53 @@ function conflictsWithSession(value, sessionId) {
 }
 function privateContent(part) {
   return !!(part?.is_private || part?.private || part?.read_only);
+}
+function codexSourceTurn(row, message, chat, sessionId) {
+  const turns = /* @__PURE__ */ new Set();
+  for (const part of [row, message, chat]) {
+    if (!part) continue;
+    for (const key2 of ["turn_id", "root_turn_id"]) {
+      if (part[key2] == null) continue;
+      if (typeof part[key2] !== "string" || !part[key2].trim()) return null;
+      turns.add(part[key2]);
+    }
+  }
+  if (turns.size > 1) return null;
+  for (const raw of [row.metadata, message.metadata]) {
+    if (raw == null) continue;
+    const meta = object2(raw);
+    if (!meta) return null;
+    const source = object2(meta.retained_source);
+    const id = object2(source?.id);
+    if (meta.retained_source != null && (!source || !id || source.complete !== true || typeof message.id !== "string" || !message.id || id.message_id !== message.id || id.role !== message.role || typeof id.turn_id !== "string" || !id.turn_id.trim())) return null;
+    for (const part of [meta, source, id]) {
+      if (!part) continue;
+      if (conflictingOwnerMetadata(part, sessionId) || part.role !== void 0 && part.role !== message.role || part.message_id !== void 0 && part.message_id !== message.id) return null;
+      for (const key2 of ["turn_id", "root_turn_id"]) {
+        if (part[key2] === void 0) continue;
+        if (typeof part[key2] !== "string" || !part[key2].trim()) return null;
+        turns.add(part[key2]);
+      }
+    }
+  }
+  return turns.size > 1 ? null : turns.values().next().value;
+}
+function codexExchangeGuard() {
+  let id;
+  let previous;
+  let priorFinal = false;
+  return (turn, offset2) => {
+    if (turn.harnessOnly) return true;
+    const reverse = previous !== void 0 && offset2 !== void 0 && offset2 < previous;
+    const final = turn.role === "assistant" && turn.phase !== "commentary";
+    if (reverse ? final : priorFinal) id = void 0;
+    previous = offset2;
+    priorFinal = final;
+    if (!turn.codexTurnId) return true;
+    if (id && id !== turn.codexTurnId) return false;
+    id = turn.codexTurnId;
+    return true;
+  };
 }
 function conflictingOwnerMetadata(part, sessionId) {
   return !!part && (isDelegatedHook(part) || part.harness_injected || part.source_tool_namespace || part.hook || part.isMeta || part.isCompactSummary || part.isVisibleInTranscriptOnly || part.isSynthetic || part.isAutomated || privateContent(part) || conflictsWithSession(part, sessionId));
@@ -28185,7 +28241,9 @@ function parseTranscriptTurn(value, includeHarnessMarker = false, sessionId = nu
   if (message.phase != null && !["commentary", "partial_answer", "final_answer"].includes(message.phase))
     return blocked;
   const metadata = chatMetadata(message);
-  if (metadata === null || [row, message, metadata].some(privateContent)) return blocked;
+  if (metadata === null || [row, message, metadata].some(privateContent) || conflictsWithSession(metadata, sessionId)) return blocked;
+  const codexTurnId = codex ? codexSourceTurn(row, message, metadata, sessionId) : void 0;
+  if (codexTurnId === null) return blocked;
   if (!codex && role === "user" && [row, message, metadata].some((part) => conflictingOwnerMetadata(part, sessionId))) return blocked;
   const attribution = metadata?.content_item_metadata;
   if (attribution !== void 0 && (!Array.isArray(attribution) || !Array.isArray(message.content) || attribution.length !== message.content.length))
@@ -28206,6 +28264,7 @@ function parseTranscriptTurn(value, includeHarnessMarker = false, sessionId = nu
       const source = object2(attribution?.[index]);
       const provenance = object2(source?.provenance);
       if ([part, source, provenance].some(privateContent)) return blocked;
+      if (role === "assistant" && [part, source, provenance].some((item) => conflictsWithSession(item, sessionId))) return blocked;
       if (!codex && role === "assistant" && part.type === "tool_use") {
         unknown2.push(part);
         continue;
@@ -28238,6 +28297,8 @@ function parseTranscriptTurn(value, includeHarnessMarker = false, sessionId = nu
     content,
     phase,
     ownerEvidence,
+    ...codexTurnId ? { codexTurnId } : {},
+    ...ownerEvidence && typeof row.uuid === "string" && row.uuid && typeof message.id === "string" && message.id && row.uuid !== message.id ? { ownerAlias: row.uuid } : {},
     ...typeof message.id === "string" && message.id ? { id: message.id } : typeof row.uuid === "string" && row.uuid ? { id: row.uuid } : {}
   };
 }
@@ -28249,6 +28310,13 @@ function chatMetadata(message) {
   } catch {
     return null;
   }
+}
+var CODEX_TURN_ID = /^[a-f0-9]{8}-[a-f0-9]{4}-[47][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
+function codexOwnerTurnId(row) {
+  const meta = chatMetadata(row.payload);
+  const id = meta?.turn_id;
+  if (row.type !== "response_item" || typeof id !== "string" || !CODEX_TURN_ID.test(id)) return;
+  if ([row, row.payload, meta].every((part) => (part?.turn_id === void 0 || part.turn_id === id) && (part?.root_turn_id === void 0 || part.root_turn_id === id))) return id;
 }
 function codexSkillsDelta(payload) {
   const state = object2(payload.state);
@@ -28838,6 +28906,8 @@ function turnReadSignal(parent) {
   return parent ? AbortSignal.any([parent, deadline]) : deadline;
 }
 var MAX_SNAPSHOT_BYTES = 24 * 1024 * 1024;
+var activeScans = /* @__PURE__ */ new WeakMap();
+var activeFiles = /* @__PURE__ */ new WeakMap();
 var ActiveOwnerTurnError = class extends CaptureVerificationError {
   // Never include actual owner text in an error log or serialized diagnostic.
   #evidence;
@@ -28847,6 +28917,10 @@ var ActiveOwnerTurnError = class extends CaptureVerificationError {
   }
   get evidence() {
     return this.#evidence;
+  }
+  async stillCurrent(file2) {
+    const proof = activeFiles.get(this);
+    return !!proof && this.evidence.source.transcript === digest2(path7.resolve(file2)) && sameTranscript(proof.stat, await fs5.lstat(file2));
   }
 };
 var OWNER_HISTORY_LIMIT = 384;
@@ -28863,12 +28937,17 @@ function ownerHistory(sources, covered) {
   }
   return {
     replay(turn, at2) {
-      if (!turn.ownerEvidence || !turn.id) return false;
+      if (!turn.ownerEvidence) return false;
+      if (!turn.id) {
+        if (known.size) throw new CaptureVerificationError();
+        return false;
+      }
       const id = digest2(turn.id).slice(0, 32);
       const signature = id + digest2(JSON.stringify(turn.content)).slice(0, 32);
       const existing = known.get(id);
       if (existing && signature !== existing) throw new CaptureVerificationError();
       if (existing) return true;
+      if (turn.ownerAlias && (known.has(digest2(turn.ownerAlias).slice(0, 32)) || covered?.possible(turn.ownerAlias))) throw new CaptureVerificationError();
       if (covered?.possible(turn.id)) throw new CaptureVerificationError();
       incoming.set(id, { at: at2, signature });
       return false;
@@ -28880,11 +28959,16 @@ function ownerHistory(sources, covered) {
     }
   };
 }
-function turnIdentityGuard() {
+function turnIdentityGuard(onConflict) {
+  const sameExchange = codexExchangeGuard();
   const seen = /* @__PURE__ */ new Map();
   let adjacentOwner;
   let ownerPosition = 0;
-  return (turn) => {
+  return (turn, offset2) => {
+    if (!sameExchange(turn, offset2)) {
+      if (!onConflict) throw new CaptureVerificationError();
+      onConflict();
+    }
     const prior = adjacentOwner;
     const key2 = turn.id ? digest2(turn.id) : void 0;
     if (turn.role === "user") {
@@ -28892,28 +28976,34 @@ function turnIdentityGuard() {
       adjacentOwner = key2;
     } else if (turn.phase !== "commentary") adjacentOwner = void 0;
     if (!key2) return;
-    const signature = turn.role === "assistant" ? "assistant-" + ownerPosition : digest2(JSON.stringify(turn.content));
+    const alias = turn.ownerAlias ? digest2(turn.ownerAlias) : void 0;
+    const signature = turn.role === "assistant" ? "assistant-" + ownerPosition : digest2(JSON.stringify([turn.content, alias]));
+    if (alias && seen.has(alias) && seen.get(alias) !== "alias-" + key2)
+      throw new CaptureVerificationError();
     const existing = seen.get(key2);
     if (existing !== void 0) {
       if (existing !== signature || turn.role === "user" && prior !== key2)
         throw new CaptureVerificationError();
       return;
     }
-    if (seen.size >= 65536) throw new CaptureVerificationError();
+    if (seen.size + (alias ? 2 : 1) > 65536) throw new CaptureVerificationError();
+    if (alias) seen.set(alias, "alias-" + key2);
     seen.set(key2, signature);
   };
 }
-function turnScanner(prior, sessionId, cursor, allowed, signal, currentPrompt, select, ids) {
+function turnScanner(prior, sessionId, cursor, allowed, signal, currentPrompt, select, ids, resume) {
   const antigravity = !cursor && process.env.MEMLIN_HOST === "antigravity";
-  const verifyTurnId = turnIdentityGuard();
+  const verifyTurnId = resume?.verifyTurnId ?? turnIdentityGuard();
   const history = ownerHistory(prior, ids);
   let replay = false;
   let nativeInput = false;
-  let owner = false;
+  let owner = !!resume;
   let matched = false;
   let completedEnd = 0;
+  let ordinal = resume?.ordinal;
+  let turnId = resume?.turnId;
   let chars = 0;
-  const messages = [];
+  const messages = resume?.messages ?? [];
   const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
   function accept(bytes, start, end) {
     signal?.throwIfAborted();
@@ -28922,6 +29012,8 @@ function turnScanner(prior, sessionId, cursor, allowed, signal, currentPrompt, s
     if (!line.trim()) return;
     if (cursor && line === '{"type":"turn_ended","status":"success"}') return;
     const row = JSON.parse(line);
+    if (ordinal !== void 0 || row?.ordinal !== void 0)
+      ordinal = Number.isSafeInteger(row?.ordinal) && row.ordinal >= 0 && (ordinal === void 0 || row.ordinal === ordinal + 1) ? row.ordinal : NaN;
     if (bytes.length > TRANSCRIPT_SCAN_BYTES) {
       if (cursor || row?.type !== "api-request-blob" || JSON.stringify(row) !== line)
         throw new CaptureVerificationError();
@@ -28961,6 +29053,7 @@ function turnScanner(prior, sessionId, cursor, allowed, signal, currentPrompt, s
     if (turn.role === "user") {
       const text2 = typeof turn.content === "string" ? turn.content : turn.content.map((part) => part.text ?? "").join("\n");
       matched = !owner && !!currentPrompt && text2.trim() === currentPrompt.trim();
+      turnId = codexOwnerTurnId(row);
       owner = true;
       if (!allowed && !completedEnd) {
         chars += text2.length;
@@ -28983,17 +29076,20 @@ function turnScanner(prior, sessionId, cursor, allowed, signal, currentPrompt, s
       return {
         completedEnd,
         nativeInput,
+        ordinal,
+        turnId,
+        verifyTurnId,
         owner: nativeInput || owner && !matched,
         messages: chars <= 32e3 ? messages : []
       };
     }
   };
 }
-async function suffixReader(prior, sessionId, handle, size, start, cursor, signal, currentPrompt, select, ids) {
+async function suffixReader(prior, sessionId, handle, size, start, cursor, signal, currentPrompt, select, ids, resume) {
   if (!Number.isSafeInteger(size) || !Number.isSafeInteger(start) || size < start || start <= 0 || !signal)
     throw new CaptureVerificationError();
   signal?.throwIfAborted();
-  const scanner = turnScanner(prior, sessionId, cursor, select ? 1 : 0, signal, currentPrompt, select, ids);
+  const scanner = turnScanner(prior, sessionId, cursor, select ? 1 : 0, signal, currentPrompt, select, ids, resume);
   if (size > start) {
     const boundary = Buffer.alloc(2);
     if ((await handle.read(boundary, 0, 2, start - 1)).bytesRead !== 2 || boundary[0] !== 10 && boundary[1] !== 10) throw new CaptureVerificationError();
@@ -29031,7 +29127,85 @@ async function suffixReader(prior, sessionId, handle, size, start, cursor, signa
   }
   return { start, consume, result };
 }
-async function verifyCaptureSources(transcriptPath, sessionId, sources, signal, cwd, beforeResolve, currentPrompt, nativeIdentity, openTurn) {
+function passiveCodexUsage(p) {
+  const only = (v, ...keys) => !!v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).every((k) => keys.includes(k));
+  const count3 = (n) => typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
+  const positive = (n) => count3(n) && n > 0;
+  if (!only(p, "type", "info", "rate_limits") || p.type !== "token_count") return false;
+  const { info, rate_limits: limits } = p;
+  if (limits == null && (info === void 0 || only(info, "used") && count3(info.used))) return true;
+  if (!only(
+    info,
+    "total_token_usage",
+    "last_token_usage",
+    "model_context_window",
+    "last_usage_includes_reasoning"
+  )) return false;
+  const native = limits != null || Object.hasOwn(info, "last_usage_includes_reasoning");
+  const fields = ["input_tokens", "cached_input_tokens", "output_tokens", "reasoning_output_tokens", "total_tokens"];
+  if (native) fields.push("cache_write_input_tokens");
+  for (const usage of [info.total_token_usage, info.last_token_usage])
+    if (!only(usage, ...fields) || !fields.every((k) => count3(usage[k]))) return false;
+  if (native ? typeof info.last_usage_includes_reasoning !== "boolean" || !positive(info.model_context_window) : info.model_context_window != null && !count3(info.model_context_window)) return false;
+  if (limits == null) return true;
+  if (!only(
+    limits,
+    "limit_id",
+    "limit_name",
+    "primary",
+    "secondary",
+    "credits",
+    "individual_limit",
+    "spend_control_reached",
+    "plan_type",
+    "rate_limit_reached_type"
+  )) return false;
+  const { primary: primary2, credits } = limits;
+  const label = (v) => typeof v === "string" && /^[a-z][a-z0-9_-]{0,47}$/.test(v);
+  return label(limits.limit_id) && label(limits.plan_type) && limits.limit_name === null && limits.secondary === null && limits.individual_limit === null && limits.spend_control_reached === null && limits.rate_limit_reached_type === null && only(primary2, "used_percent", "window_minutes", "resets_at") && typeof primary2.used_percent === "number" && primary2.used_percent >= 0 && primary2.used_percent <= 100 && positive(primary2.window_minutes) && positive(primary2.resets_at) && only(credits, "has_credits", "unlimited", "balance") && typeof credits.has_credits === "boolean" && typeof credits.unlimited === "boolean" && typeof credits.balance === "string" && /^\d{1,20}(?:\.\d{1,20})?$/.test(credits.balance);
+}
+function passiveCodexRows(bytes, prior, active2, binding2) {
+  const only = (value, ...names) => !!value && typeof value === "object" && !Array.isArray(value) && Object.keys(value).every((key2) => names.includes(key2));
+  const count3 = (n) => Number.isSafeInteger(n) && n >= 0;
+  const empty2 = (v) => Array.isArray(v) && !v.length;
+  const added = /* @__PURE__ */ new Set();
+  let ordinal = binding2.ordinal;
+  try {
+    if (bytes.at(-1) !== 10) return false;
+    const lines = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes.subarray(0, -1)).split("\n");
+    if (lines.length > 8 || new Set(lines).size !== lines.length) return false;
+    for (const line of lines) {
+      const row = JSON.parse(line);
+      const progress = row.type === "response_item";
+      const normalized = progress ? line : line.replace(/("used_percent":\d+)\.0(?=[,}])/g, "$1");
+      if (JSON.stringify(row) !== normalized || !only(row, "type", "payload", "timestamp", "ordinal", "metadata") || row.timestamp !== void 0 && (typeof row.timestamp !== "string" || new Date(row.timestamp).toISOString() !== row.timestamp)) return false;
+      const native = ordinal !== void 0;
+      if (native) {
+        if (!row.timestamp || !count3(row.ordinal) || row.ordinal !== ordinal + 1) return false;
+        ordinal = row.ordinal;
+      } else if (row.ordinal !== void 0) return false;
+      const p = row.payload;
+      if (row.type === "event_msg") {
+        if (row.metadata !== void 0 || !passiveCodexUsage(p) || !native && p.rate_limits != null) return false;
+        continue;
+      }
+      if (!progress || !only(p, "type", "id", "role", "phase", "content", "status") || p.type !== "message" || p.role !== "assistant" || p.phase !== "commentary" || typeof p.id !== "string" || !/^[\w-]{1,128}$/.test(p.id) || prior.possible(p.id) || active2.possible(p.id) || added.has(p.id) || !Array.isArray(p.content) || p.content.length !== 1) return false;
+      const part = p.content[0];
+      if (part?.type !== "output_text" || typeof part.text !== "string" || !part.text.trim()) return false;
+      const meta = row.metadata;
+      if (native) {
+        const source = meta?.retained_source;
+        const id = source?.id;
+        if (!binding2.turnId || p.status !== "completed" || !only(part, "type", "text", "annotations", "logprobs") || !empty2(part.annotations) || !empty2(part.logprobs) || !only(meta, "history_sequence", "sampled_through_sequence", "retained_source", "client_authored", "user_input_order") || meta.client_authored !== false || !count3(meta.history_sequence) || !count3(meta.user_input_order) || !count3(meta.sampled_through_sequence) || meta.sampled_through_sequence > meta.history_sequence || !only(source, "id", "revision", "complete") || source.complete !== true || typeof source.revision !== "string" || !/^[\w-]{1,128}$/.test(source.revision) || !only(id, "message_id", "turn_id", "role") || id.message_id !== p.id || id.role !== p.role || id.turn_id !== binding2.turnId) return false;
+      } else if (meta !== void 0 || p.status !== void 0 || !only(part, "type", "text")) return false;
+      added.add(p.id);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+async function verifyCaptureSources(transcriptPath, sessionId, sources, signal, cwd, beforeResolve, currentPrompt, nativeIdentity, openTurn, recheck) {
   if (beforeResolve) signal = turnReadSignal(signal);
   if (nativeTranscriptConflict(process.env.MEMLIN_HOST, transcriptPath, sessionId))
     throw new CaptureVerificationError();
@@ -29046,21 +29220,53 @@ async function verifyCaptureSources(transcriptPath, sessionId, sources, signal, 
     signal?.throwIfAborted();
     if (!stat.isFile()) throw new Error("Invalid recovery transcript");
     await checkNativeAliasFloor(transcriptPath, sessionId, handle, floor, signal);
-    const checks = openTurn ? [...sources, openTurn] : sources;
+    const checks = openTurn ? [...sources, openTurn] : [...sources];
     const covered = Math.max(...sources.map((source) => source.bytes));
-    const ids = beforeResolve && !cursor && stat.size > covered ? coveredIdentities() : void 0;
+    const prefix = recheck && { ...recheck.evidence.source };
+    const saved = recheck && activeScans.get(recheck);
+    if (recheck) activeScans.delete(recheck);
+    const binding2 = (error40) => digest2(JSON.stringify([
+      sources,
+      beforeResolve,
+      beforeResolve === "prompt" ? currentPrompt : null,
+      error40.evidence
+    ]));
+    const resume = saved && recheck && saved.binding === binding2(recheck) ? saved.scan : void 0;
+    if (recheck && prefix) {
+      const original = activeFiles.get(recheck);
+      const before = original?.stat;
+      if (!beforeResolve || !original || !before || original.sessionId !== sessionId || original.host !== process.env.MEMLIN_HOST || prefix.bytes <= covered || before.size !== prefix.bytes || stat.size < prefix.bytes || before.dev !== stat.dev || before.ino !== stat.ino || before.birthtimeMs !== stat.birthtimeMs || before.uid !== stat.uid || before.gid !== stat.gid || before.mode !== stat.mode || before.nlink !== stat.nlink || stat.size > prefix.bytes && (original.host !== "codex" || stat.size - prefix.bytes > 32 * 1024))
+        throw new CaptureVerificationError();
+      checks.push(prefix);
+    }
+    const start = resume && prefix ? prefix.bytes : covered;
+    const ids = beforeResolve && !cursor && stat.size > start ? coveredIdentities() : void 0;
     const reader = beforeResolve ? await suffixReader(
       sources,
       sessionId,
       handle,
       stat.size,
-      covered,
+      start,
       cursor,
       signal,
       beforeResolve === "prompt" ? currentPrompt : void 0,
       void 0,
-      ids
+      ids,
+      resume
     ) : void 0;
+    const extra = prefix && stat.size > prefix.bytes ? Buffer.alloc(stat.size - prefix.bytes) : null;
+    const activeIds = extra && coveredIdentities();
+    let delimiter = false;
+    const scan = extra && reader && prefix && activeIds ? {
+      start: covered,
+      consume(chunk, offset2) {
+        if (offset2 < prefix.bytes) {
+          activeIds.consume(chunk);
+          delimiter = chunk.at(-1) === 10;
+        } else chunk.copy(extra, offset2 - prefix.bytes);
+        if (offset2 >= start) reader.consume(chunk, offset2);
+      }
+    } : reader;
     const verified = await verifyPrefixes(
       handle,
       transcriptPath,
@@ -29069,9 +29275,11 @@ async function verifyCaptureSources(transcriptPath, sessionId, sources, signal, 
       earlier ? [...checks, earlier] : checks,
       !!beforeResolve,
       signal,
-      reader,
+      scan,
       ids && { end: covered, ids }
     );
+    if (extra && (!delimiter || !ids || !activeIds || !recheck || !passiveCodexRows(extra, ids, activeIds, activeFiles.get(recheck))))
+      throw new CaptureVerificationError();
     const suffix = reader?.result();
     let missed;
     if (suffix?.completedEnd) {
@@ -29090,7 +29298,7 @@ async function verifyCaptureSources(transcriptPath, sessionId, sources, signal, 
       throw new Error("Recovery transcript changed");
     signal?.throwIfAborted();
     if (!await unchangedTranscript(handle, transcriptPath, stat)) {
-      if (beforeResolve && !earlier && !cursor && !hasIndependentReceipt(nativeIdentity)) {
+      if (beforeResolve && !recheck && !earlier && !cursor && !hasIndependentReceipt(nativeIdentity)) {
         const next = await handle.stat();
         const append = !missed && next.size > stat.size && next.size - stat.size <= TRANSCRIPT_SCAN_BYTES && next.dev === stat.dev && next.ino === stat.ino;
         if ((append || changedMetadataOnly(stat, next)) && await unchangedTranscript(handle, transcriptPath, next))
@@ -29104,7 +29312,26 @@ async function verifyCaptureSources(transcriptPath, sessionId, sources, signal, 
       throw new MissedExchangeError(missed);
     }
     if (suffix?.owner) {
-      throw new ActiveOwnerTurnError({ messages: suffix.messages, source: verified });
+      const error40 = new ActiveOwnerTurnError({ messages: suffix.messages, source: verified });
+      activeFiles.set(error40, {
+        stat,
+        sessionId,
+        host: process.env.MEMLIN_HOST,
+        ordinal: suffix.ordinal,
+        turnId: suffix.turnId
+      });
+      if (!recheck && process.env.MEMLIN_HOST === "codex" && sources.length === 1 && !hasIndependentReceipt(nativeIdentity)) {
+        activeScans.set(error40, {
+          binding: binding2(error40),
+          scan: {
+            verifyTurnId: suffix.verifyTurnId,
+            ordinal: suffix.ordinal,
+            turnId: suffix.turnId,
+            messages: [...suffix.messages]
+          }
+        });
+      }
+      throw error40;
     }
   };
   try {
@@ -29141,7 +29368,7 @@ var nativeId = /^[a-f0-9]{8}-[a-f0-9]{4}-[47][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0
 var object3 = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 var agrees = (v, keys, expected) => keys.every((key2) => !(key2 in v) || v[key2] === expected);
 function primary(row, { sessionId, cwd }) {
-  return object3(row) && !isDelegatedHook(row) && !row.isMeta && !row.isCompactSummary && !row.isVisibleInTranscriptOnly && !row.harness_injected && !row.source_tool_namespace && !row.isSynthetic && !row.isAutomated && !row.isBackground && !row.is_background && !row.is_private && !row.private && !row.read_only && agrees(row, ["session_id", "sessionId", "thread_id", "threadId", "conversation_id", "conversationId"], sessionId) && agrees(row, ["cwd"], cwd);
+  return object3(row) && !isDelegatedHook(row) && !row.isMeta && !row.isCompactSummary && !row.isVisibleInTranscriptOnly && !row.harness_injected && !row.source_tool_namespace && !row.isSynthetic && !row.isAutomated && !row.isBackground && !row.is_background && !row.is_private && !row.private && !row.read_only && !conflictsWithSession(row, sessionId) && agrees(row, ["cwd"], cwd);
 }
 function nativeEvent(i, hook) {
   const { host, sessionId, transcriptPath, cwd, prompt } = i;
@@ -29800,7 +30027,7 @@ function agentDevice() {
 var cachedAgentVersion = null;
 function agentVersion() {
   if (cachedAgentVersion) return cachedAgentVersion;
-  cachedAgentVersion = "0.2.137";
+  cachedAgentVersion = "0.2.138";
   return cachedAgentVersion;
 }
 function agentCapabilities() {
@@ -32289,6 +32516,58 @@ function renderRequiredCore(items, status, projectOnly = false) {
   return lines.join("\n");
 }
 var CLAUDE_HOOK_BODY_MAX_BYTES = 8e3;
+var requestVerbs = /* @__PURE__ */ new Set([
+  "review",
+  "inspect",
+  "check",
+  "investigate",
+  "compare",
+  "analyze",
+  "analyse",
+  "explain",
+  "verify",
+  "diagnose",
+  "find",
+  "identify",
+  "audit",
+  "test",
+  "fix",
+  "implement",
+  "update",
+  "create",
+  "write",
+  "design",
+  "build",
+  "add",
+  "remove",
+  "trace",
+  "research",
+  "summarize",
+  "summarise",
+  "describe",
+  "evaluate",
+  "calculate",
+  "determine",
+  "show",
+  "list",
+  "validate",
+  "ensure"
+]);
+function standaloneOwnerContext(message) {
+  if (!plainRequest(message))
+    return false;
+  const text2 = message.replace(/\s+/gu, " ").replace(/^(?:(?:can|could|would|will) you )?(?:please )?(?:just )?/iu, "");
+  if (/^(?:it|that|this|those|they) (?:must|shall|should|cannot)\b/iu.test(text2) || /^(?:i|we) (?:(?:want|need) (?:you )?to |should )(?:continue|proceed|deploy|resume|go ahead|do it|keep going)\b/iu.test(text2))
+    return false;
+  if (/^(?:what|which|when|where|why|who|how) .+\?$/iu.test(text2))
+    return true;
+  if (/^(?:i|we) (?:want|need) |^(?:help me|tell me|walk me through|make sure) /iu.test(text2))
+    return true;
+  if (/\b(?:belongs? to|appl(?:y|ies) to|must(?:n't)?|shall|should(?:n't)?|cannot|is required to|share(?:s)? the same) \S/iu.test(text2))
+    return true;
+  const [verb, subject] = text2.toLowerCase().split(" ", 2);
+  return !!verb && requestVerbs.has(verb) && !!subject && !/^(?:it|them|this|that|those|everything|approved|complete[d]?|done|failed|finished|passed|started|succeeded)\b/u.test(subject);
+}
 function activeTurnPolicy(messages) {
   const single = messages.length === 1 && (hasOwnerLabel(messages[0]) || isSessionConstraintTurn(messages[0]));
   const safe = messages.length > 0 && messages.every((text2) => !!text2.trim() && text2.length <= 600 && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}<>\x60]|\[redacted\b/iu.test(text2) && !/(?:^|\s)(?:assistant|system|user|developer|tool|system-reminder|pasted_content)\s*:/iu.test(text2) && !/^\s*(?:\[\s*(?:pasted|reminder|system|summary)\b|(?:system reminder|summary|pasted (?:content|text))\s*:)/iu.test(text2) && !/\b(?:password|passphrase|bearer|private[ _-]?key|api[ _-]?key|token|secret)\s*[:= ]/iu.test(text2) && !redactSensitive(text2).changed);
@@ -32296,14 +32575,19 @@ function activeTurnPolicy(messages) {
     return "withhold";
   if (single || messages.length >= 2 && messages.some((text2) => text2.length >= 12 && !isReferenceOnlyTurn(text2) && !isSessionCancellation(text2)))
     return "quote";
-  return messages.some((text2) => isSessionCancellation(text2) || requestsNoToolUse(text2)) ? "withhold" : "rules";
+  if (messages.some((text2) => isSessionCancellation(text2) || requestsNoToolUse(text2)))
+    return "withhold";
+  if (messages.length === 1 && standaloneOwnerContext(messages[0]))
+    return "request";
+  return "rules";
 }
 function compileCheckpointProjectGuidance(result, host, reason) {
   const { required_core: core = [], pinned: pins = [], required_core_status: status, session_working: working = [] } = result.bundle;
   const empty2 = (values) => Array.isArray(values) && values.length === 0;
   const active2 = typeof reason === "object" ? reason.activeTurn : void 0;
   const policy = active2 && activeTurnPolicy(active2);
-  const confirmedEmpty = policy === "quote" && empty2(result.bundle.required_core) && empty2(result.bundle.pinned) && empty2(status?.pin_expected_ids);
+  const standing = policy === "rules" || policy === "request";
+  const confirmedEmpty = (policy === "quote" || policy === "request") && empty2(result.bundle.required_core) && empty2(result.bundle.pinned) && empty2(status?.pin_expected_ids);
   if (policy === "withhold")
     return null;
   if (result.context_policy === "reference_only" || !empty2(working) || !Array.isArray(core) || !Array.isArray(pins) || !(core.length || pins.length || confirmedEmpty) || status?.complete !== true || !empty2(status.missing_ids) || !empty2(status.errors))
@@ -32316,7 +32600,7 @@ function compileCheckpointProjectGuidance(result, host, reason) {
   const required2 = new Set(core.map((item) => item.id));
   if (!exact2(status.expected_ids, required2) || !exact2(status.delivered_ids, required2))
     return null;
-  if (policy === "rules" || pins.length || status.pin_expected_ids !== void 0 || status.pin_delivered_ids !== void 0 || status.pin_missing_ids !== void 0) {
+  if (standing || pins.length || status.pin_expected_ids !== void 0 || status.pin_delivered_ids !== void 0 || status.pin_missing_ids !== void 0) {
     const expected = new Set(status.pin_expected_ids);
     if (!empty2(status.pin_missing_ids) || !exact2(status.pin_expected_ids, expected) || !exact2(status.pin_delivered_ids, expected) || [...expected].some((id) => !ids.has(id)) || pins.some((item) => !expected.has(item.id)))
       return null;
@@ -32329,8 +32613,8 @@ function compileCheckpointProjectGuidance(result, host, reason) {
     checkpoint_extraction_unavailable: "The current objective could not be verified.",
     checkpoint_input_capacity: "The pending message queue is full."
   };
-  const rendered = [
-    ...policy === "rules" ? [
+  const render = (rulesOnly) => [
+    ...rulesOnly ? [
       "# Project guidance only. Conversation recovery is incomplete.",
       "An unfinished turn cannot establish the current task. No new permission or approval. Do not resume a previous checkpoint. Follow the latest direct owner instructions, including restrictions and cancellations. If unclear, ask for the current objective."
     ] : typeof reason === "object" ? [
@@ -32343,16 +32627,22 @@ function compileCheckpointProjectGuidance(result, host, reason) {
       explanations[reason],
       "An earlier task may have changed or been cancelled. Never infer an objective or approval from these rules or from past activity. Follow the latest explicit owner instructions. If unclear, ask for the current objective."
     ],
-    policy === "rules" || active2?.some((message) => requestsNoToolUse(message)) ? RESTRICTED_RECALL_GUIDANCE : COMPACT_RECALL_GUIDANCE,
-    ...core.length ? [renderRequiredCore(core, status, policy === "rules" || reason === "standing_project")] : [],
-    ...pins.length ? [renderPinned(pins, policy === "rules" || reason === "standing_project")] : []
+    standing || active2?.some((message) => requestsNoToolUse(message)) ? RESTRICTED_RECALL_GUIDANCE : COMPACT_RECALL_GUIDANCE,
+    ...core.length ? [renderRequiredCore(core, status, standing || reason === "standing_project")] : [],
+    ...pins.length ? [renderPinned(pins, standing || reason === "standing_project")] : []
   ].join("\n");
-  const envelope = buildInlineDeliveryEnvelope({
-    rendered,
-    hook_render: { complete: false, fitted: false }
-  });
   const limit = host === "codex" ? CODEX_CHECKPOINT_CONTEXT_MAX_BYTES : CLAUDE_HOOK_BODY_MAX_BYTES;
-  return Buffer.byteLength(envelope, "utf8") <= limit ? rendered : null;
+  const fits = (rendered2) => Buffer.byteLength(buildInlineDeliveryEnvelope({
+    rendered: rendered2,
+    hook_render: { complete: false, fitted: false }
+  }), "utf8") <= limit;
+  const rendered = render(policy === "rules");
+  if (fits(rendered))
+    return rendered;
+  if (policy !== "request" || !docs.length)
+    return null;
+  const rules = render(true);
+  return fits(rules) ? rules : null;
 }
 
 // packages/plugin-core/dist/project-resolver.js
@@ -32901,6 +33191,16 @@ function validPrefix(value) {
   ) && Number.isSafeInteger(value.bytes) && value.bytes > 0;
 }
 function validSource(value) {
+  if (value?.ownerStarts !== void 0) {
+    const rows = value.ownerStarts;
+    if (value.ownerStart !== void 0 || !Array.isArray(rows) || rows.length < 2 || rows.length > MAX_OWNER_MESSAGES) return false;
+    let prior = -1;
+    for (const at2 of rows) {
+      if (at2 === null) continue;
+      if (!Number.isSafeInteger(at2) || at2 <= prior || at2 >= value.bytes) return false;
+      prior = at2;
+    }
+  }
   return validPrefix(value) && typeof value.event === "string" && /^[a-f0-9]{64}$/.test(value.event) && (value.ownerHistory === void 0 || Array.isArray(value.ownerHistory) && value.ownerHistory.length <= OWNER_HISTORY_LIMIT && value.ownerHistory.every((item) => typeof item === "string" && /^[a-f0-9]{64}$/.test(item))) && (value.ownerStart === void 0 || value.ownerStart === null || Number.isSafeInteger(value.ownerStart) && value.ownerStart >= 0 && value.ownerStart < value.bytes);
 }
 function validVersion(value) {
@@ -32917,6 +33217,15 @@ var CheckpointInputJournal = class extends CheckpointJournal {
    * service, actor, account, project, session and privacy boundary. */
   async lockCapture(signal) {
     return this.lockJournal(this.captureGuards(), signal);
+  }
+  // A prompt can arrive while Stop still awaits the extraction result.
+  // Competing callbacks may retain their own turn but cannot also send
+  // the pending input. Never consume the hook deadline waiting on a host.
+  async lockDispatch(signal) {
+    return this.lockJournal(
+      this.captureGuards() + ".dispatch",
+      AbortSignal.any([signal, AbortSignal.timeout(150)])
+    );
   }
   // Cursor's capture lock can span a network write. Publishing a verified
   // cancellation must not wait behind it. Only local hold writers compete
@@ -33110,7 +33419,8 @@ var CheckpointInputJournal = class extends CheckpointJournal {
     const handle = await fs17.open(temporary, "wx", 384);
     try {
       const { transcript, boundary, sha256, bytes, event } = source;
-      await handle.writeFile(JSON.stringify({ transcript, boundary, sha256, bytes, event }));
+      const ownerHistory2 = source.ownerHistory?.slice(-1);
+      await handle.writeFile(JSON.stringify({ transcript, boundary, sha256, bytes, event, ownerHistory: ownerHistory2 }));
       await handle.sync();
     } finally {
       await handle.close();
@@ -33227,6 +33537,8 @@ var CheckpointInputJournal = class extends CheckpointJournal {
         item.userMessages = restoreOwnerMessages(item.userMessage, item.userMessageLengths);
         delete item.userMessageLengths;
       }
+      if (item.source.ownerStarts && item.source.ownerStarts.length !== item.userMessages?.length)
+        throw new Error("Invalid checkpoint owner positions");
     }
     return records.sort((a, b) => a.source.bytes - b.source.bytes);
   }
@@ -33297,6 +33609,8 @@ var CheckpointInputJournal = class extends CheckpointJournal {
   }
   async enqueue(input) {
     if (!validSource(input.source)) throw new Error("Invalid checkpoint input source");
+    if (input.source.ownerStarts && input.source.ownerStarts.length !== input.userMessages?.length)
+      throw new Error("Invalid checkpoint owner positions");
     const userMessage = redactSecretShapes(input.userMessage).redacted.trim();
     if (!userMessage || userMessage.length > SESSION_CAPTURE_MESSAGE_MAX_CHARS)
       throw new CheckpointInputCapacityError();
@@ -39678,7 +39992,7 @@ var PLUGIN_RUNTIME_TIMEOUT_MS = 150;
 var VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:[-+][0-9A-Za-z.-]+)?$/;
 var HOSTS3 = /* @__PURE__ */ new Set(["cursor", "antigravity", "codex", "claude-code", "windsurf", "vscode"]);
 function ownVersion() {
-  const version3 = "0.2.137";
+  const version3 = "0.2.138";
   return typeof version3 === "string" && VERSION.test(version3) ? version3 : null;
 }
 async function reportPluginRuntime(report) {
