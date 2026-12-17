@@ -476,8 +476,8 @@ var init_parseUtil = __esm({
     init_errors();
     init_en();
     makeIssue = (params) => {
-      const { data, path: path19, errorMaps, issueData } = params;
-      const fullPath = [...path19, ...issueData.path || []];
+      const { data, path: path20, errorMaps, issueData } = params;
+      const fullPath = [...path20, ...issueData.path || []];
       const fullIssue = {
         ...issueData,
         path: fullPath
@@ -785,11 +785,11 @@ var init_types = __esm({
     init_parseUtil();
     init_util();
     ParseInputLazyPath = class {
-      constructor(parent, value, path19, key) {
+      constructor(parent, value, path20, key) {
         this._cachedPath = [];
         this.parent = parent;
         this.data = value;
-        this._path = path19;
+        this._path = path20;
         this._key = key;
       }
       get path() {
@@ -4582,19 +4582,19 @@ var init_context_engine = __esm({
           location: `linked_contexts.${index}`
         }))
       ];
-      references.forEach(({ ref, path: path19, location }) => {
+      references.forEach(({ ref, path: path20, location }) => {
         const identity = contextReferenceIdentityKey(ref);
         const prior = seen.get(identity);
         if (prior && prior.revision !== ref.revision) {
           ctx.addIssue({
             code: external_exports.ZodIssueCode.custom,
-            path: path19,
+            path: path20,
             message: `context ${identity} has conflicting revisions in ${prior.location} and ${location}`
           });
         } else if (prior && location.startsWith("linked_contexts.")) {
           ctx.addIssue({
             code: external_exports.ZodIssueCode.custom,
-            path: path19,
+            path: path20,
             message: `duplicate linked context ${identity}`
           });
         }
@@ -4908,11 +4908,11 @@ var init_context_engine = __esm({
             path: ["coverage", coverageIndex, "omitted_contexts", index, "context_ref"]
           }))
         ];
-        for (const { ref, path: path19 } of references) {
+        for (const { ref, path: path20 } of references) {
           if (!contextKeys.has(contextReferenceKey(ref))) {
             ctx.addIssue({
               code: external_exports.ZodIssueCode.custom,
-              path: path19,
+              path: path20,
               message: "provider coverage is outside the exact manifest contexts"
             });
           }
@@ -8977,8 +8977,9 @@ var STATUS_REQUEST, REFERENCE_ONLY_TURN_PATTERNS;
 var init_owner_turns = __esm({
   "packages/shared/dist/owner-turns.js"() {
     "use strict";
-    STATUS_REQUEST = /^\s*(?:what(?: is|['’]?s)? (?:next|left|remaining|the status)|what else is (?:left|remaining)|where (?:are we|did we leave off|does (?:this|it) stand)|status(?: update)?|how (?:are we doing|is it going))(?: please)?\s*[?.!]*$/i;
+    STATUS_REQUEST = /^\s*(?:what(?: is|['’]?s)? (?:next|left|remaining|the status)|what else is (?:left|remaining)|where (?:are we|did we leave off|does (?:this|it) stand)|status(?: update)?|how (?:are we (?:doing|looking)|is it going|much longer|close are we)|can I get (?:an |a status )?update)(?: please)?\s*[?.!]*$/i;
     REFERENCE_ONLY_TURN_PATTERNS = [
+      /^\s*(?:(?:yes|ok|okay)[,;:]?\s+)?(?:(?:can|could|would|will)\s+you\s+)?(?:please\s+)?resume(?:\s+please)?\s*[?.!]*$/i,
       /^\s*(yes|no|yeah|yep|nope|ok|okay|sure|right|sounds good|got it)\s*[?.!]*$/i,
       /^\s*(?:(?:yes|yeah|yep|ok|okay|sure|right|sounds good)[,;:]?\s+)?(?:please\s+)?(continue|keep going|go on|go ahead|proceed|try again|one more time|tell me more)(?:\s+please)?\s*[?.!]*$/i,
       /^\s*(?:(?:yes|yeah|yep|ok|okay|sure|right|sounds good)[,;:]?\s+)?(?:(?:can|could|would|will)\s+you\s+)?(?:please\s+)?(do|fix|change|update|ship|deploy|release|merge|apply|open|show|explain|expand|remove|delete|revert|retry|run|test|review|check)\s+(it|that|this|them|those|these|the same)(?:\s+please)?\s*[?.!]*$/i,
@@ -9469,10 +9470,10 @@ function assignProp(target, prop, value) {
     configurable: true
   });
 }
-function getElementAtPath(obj, path19) {
-  if (!path19)
+function getElementAtPath(obj, path20) {
+  if (!path20)
     return obj;
-  return path19.reduce((acc, key) => acc?.[key], obj);
+  return path20.reduce((acc, key) => acc?.[key], obj);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -9721,11 +9722,11 @@ function aborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path19, issues) {
+function prefixIssues(path20, issues) {
   return issues.map((iss) => {
     var _a;
     (_a = iss).path ?? (_a.path = []);
-    iss.path.unshift(path19);
+    iss.path.unshift(path20);
     return iss;
   });
 }
@@ -9914,7 +9915,7 @@ function treeifyError(error40, _mapper) {
     return issue2.message;
   };
   const result = { errors: [] };
-  const processError = (error41, path19 = []) => {
+  const processError = (error41, path20 = []) => {
     var _a, _b;
     for (const issue2 of error41.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
@@ -9924,7 +9925,7 @@ function treeifyError(error40, _mapper) {
       } else if (issue2.code === "invalid_element") {
         processError({ issues: issue2.issues }, issue2.path);
       } else {
-        const fullpath = [...path19, ...issue2.path];
+        const fullpath = [...path20, ...issue2.path];
         if (fullpath.length === 0) {
           result.errors.push(mapper(issue2));
           continue;
@@ -9954,9 +9955,9 @@ function treeifyError(error40, _mapper) {
   processError(error40);
   return result;
 }
-function toDotPath(path19) {
+function toDotPath(path20) {
   const segs = [];
-  for (const seg of path19) {
+  for (const seg of path20) {
     if (typeof seg === "number")
       segs.push(`[${seg}]`);
     else if (typeof seg === "symbol")
@@ -24303,10 +24304,10 @@ function validateFlowDefinitionSemantics(flow) {
       ],
       ...stage.bypass_target === null ? [] : [{ target: stage.bypass_target, path: `stages.${stageIndex}.bypass_target` }]
     ];
-    targets.forEach(({ target, path: path19 }) => {
+    targets.forEach(({ target, path: path20 }) => {
       if (!isReservedTarget(target) && !stageById.has(target)) {
         issues.push({
-          path: path19,
+          path: path20,
           code: "missing_transition_target",
           message: `transition target ${JSON.stringify(target)} does not exist`
         });
@@ -24336,7 +24337,7 @@ function validateFlowDefinitionSemantics(flow) {
   const visiting = /* @__PURE__ */ new Set();
   const visited = /* @__PURE__ */ new Set();
   let hasReachableEnd = false;
-  const visit = (stageId, path19, pathBounds) => {
+  const visit = (stageId, path20, pathBounds) => {
     reachable.add(stageId);
     if (visited.has(stageId)) return;
     visiting.add(stageId);
@@ -24352,7 +24353,7 @@ function validateFlowDefinitionSemantics(flow) {
         ...stage.default_transition === null ? [] : [{ target: stage.default_transition, bounded: false }],
         ...stage.bypass_target === null ? [] : [{ target: stage.bypass_target, bounded: false }]
       ];
-      const currentPath = [...path19, stageId];
+      const currentPath = [...path20, stageId];
       for (const edge of edges) {
         const { target } = edge;
         if (target === "$end") {
@@ -24399,18 +24400,18 @@ function validateFlowDefinitionSemantics(flow) {
   }
   return issues;
 }
-function validateRelativePackPath(path19) {
-  if (path19.startsWith("/") || path19.startsWith("\\")) return "path must be relative";
-  if (/^[A-Za-z]:/.test(path19) || /^[A-Za-z][A-Za-z0-9+.-]*:/.test(path19)) {
+function validateRelativePackPath(path20) {
+  if (path20.startsWith("/") || path20.startsWith("\\")) return "path must be relative";
+  if (/^[A-Za-z]:/.test(path20) || /^[A-Za-z][A-Za-z0-9+.-]*:/.test(path20)) {
     return "drive-qualified paths and URI schemes are not allowed";
   }
-  if (/[\u0000-\u001f\u007f]/.test(path19)) return "control characters are not allowed";
-  if (/%(?:2e|2f|5c)/i.test(path19)) return "encoded path traversal is not allowed";
-  if (path19.includes("\\")) return "path must use forward slashes";
-  if (path19.split("/").some((segment) => segment === ".." || segment === ".")) {
+  if (/[\u0000-\u001f\u007f]/.test(path20)) return "control characters are not allowed";
+  if (/%(?:2e|2f|5c)/i.test(path20)) return "encoded path traversal is not allowed";
+  if (path20.includes("\\")) return "path must use forward slashes";
+  if (path20.split("/").some((segment) => segment === ".." || segment === ".")) {
     return "path traversal and dot segments are not allowed";
   }
-  if (path19.split("/").some((segment) => segment.length === 0)) {
+  if (path20.split("/").some((segment) => segment.length === 0)) {
     return "path cannot contain empty segments";
   }
   return null;
@@ -24457,22 +24458,22 @@ function validateFlowPackManifestSemantics(manifest) {
       issues
     );
     role.independence.compare_against_roles.forEach((comparedRole, comparedIndex) => {
-      const path19 = `model_roles.${roleIndex}.independence.compare_against_roles.${comparedIndex}`;
+      const path20 = `model_roles.${roleIndex}.independence.compare_against_roles.${comparedIndex}`;
       if (comparedRole === role.id) {
         issues.push({
-          path: path19,
+          path: path20,
           code: "self_referential_model_independence",
           message: "a model role cannot require independence from itself"
         });
       } else if (!modelRolesById.has(comparedRole)) {
         issues.push({
-          path: path19,
+          path: path20,
           code: "missing_independence_model_role",
           message: `independence policy references undeclared model role ${JSON.stringify(comparedRole)}`
         });
       } else if (modelRolesById.get(comparedRole)?.independence !== null) {
         issues.push({
-          path: path19,
+          path: path20,
           code: "independence_reference_not_author",
           message: `independence policy must compare against an author role; ${JSON.stringify(comparedRole)} declares its own independence policy`
         });
@@ -25518,8 +25519,8 @@ var init_screen_manifest = __esm({
     ScreenIdSchema = external_exports.string().regex(SCREEN_ID_PATTERN, "Use lower-case letters, digits, dots, dashes or underscores.");
     text = (max) => external_exports.string().trim().min(1).max(max);
     ScreenRepoPathSchema = external_exports.string().min(1).max(L.pathChars).refine(
-      (path19) => !path19.startsWith("/") && !path19.includes("\\") && !path19.split("/").some((part) => part === ".." || part === "") && // eslint-disable-next-line no-control-regex
-      !/[\u0000-\u001f\u007f]/.test(path19),
+      (path20) => !path20.startsWith("/") && !path20.includes("\\") && !path20.split("/").some((part) => part === ".." || part === "") && // eslint-disable-next-line no-control-regex
+      !/[\u0000-\u001f\u007f]/.test(path20),
       "Use a path inside the repository."
     );
     ScreenEvidenceSchema = external_exports.object({
@@ -25858,7 +25859,7 @@ var init_dist = __esm({
 import { randomUUID as randomUUID6 } from "node:crypto";
 import { constants as constants3, promises as fs8 } from "node:fs";
 import os10 from "node:os";
-import path10 from "node:path";
+import path11 from "node:path";
 var GIT_POINTER_MAX_BYTES;
 var init_workspace_binding = __esm({
   "packages/plugin-core/dist/workspace-binding.js"() {
@@ -25873,7 +25874,7 @@ var init_workspace_binding = __esm({
 import http from "node:http";
 import crypto5 from "node:crypto";
 import os13 from "node:os";
-import path14 from "node:path";
+import path15 from "node:path";
 import { isDeepStrictEqual as isDeepStrictEqual3 } from "node:util";
 var init_companion_client = __esm({
   "packages/plugin-core/dist/companion-client.js"() {
@@ -25890,12 +25891,12 @@ import {
   writeFileSync as writeFileSync3
 } from "node:fs";
 import os15 from "node:os";
-import path18 from "node:path";
+import path19 from "node:path";
 import { execFileSync as execFileSync2, spawnSync } from "node:child_process";
 
 // packages/plugin-core/dist/client.js
 import { promises as fs9 } from "node:fs";
-import path11 from "node:path";
+import path12 from "node:path";
 import os11 from "node:os";
 import { createHash as createHash5, randomUUID as randomUUID7 } from "node:crypto";
 
@@ -25971,7 +25972,7 @@ import { constants as fsConstants2, promises as fs7 } from "node:fs";
 import { createHash as createHash4, randomUUID as randomUUID5 } from "node:crypto";
 import { StringDecoder } from "node:string_decoder";
 import { isDeepStrictEqual as isDeepStrictEqual2 } from "node:util";
-import path9 from "node:path";
+import path10 from "node:path";
 import os8 from "node:os";
 
 // packages/plugin-core/dist/capture-gap.js
@@ -26012,6 +26013,7 @@ var STATE_FILE = path8.join(os7.homedir(), ".config", "memlin", "state.json");
 var LOCK_DIR = `${STATE_FILE}.lock`;
 
 // packages/plugin-core/dist/transcript.js
+import path9 from "node:path";
 var roleLine = /(?:###[^\S\r\n]+(?:user|assistant|tool|system|data|Unattributed context \(not verified owner instructions\))|(?:user|assistant):)[^\S\r\n]*$/im;
 var embeddedRole = new RegExp(roleLine, "gim");
 var wholeRole = new RegExp("^[^\\S\\r\\n]*" + roleLine.source, "im");
@@ -26019,6 +26021,7 @@ var wholeRole = new RegExp("^[^\\S\\r\\n]*" + roleLine.source, "im");
 // packages/plugin-core/dist/private-mode.js
 var PRIVATE_TTL_MS = 24 * 60 * 60 * 1e3;
 var DENIED_TTL_MS = 10 * 60 * 1e3;
+var MAX_CODEX_PROGRESS_BYTES = 32 * 1024;
 var HASH_CHUNK_BYTES = 1024 * 1024;
 var cursorFooter = Buffer.from('\n{"type":"turn_ended","status":"success"}\n');
 var MAX_CURSOR_COMPLETION_BYTES = 256 * 1024 * 1024;
@@ -26052,8 +26055,8 @@ function exitHook(code, maxDrainMs = HOOK_WATCHDOG_MS) {
 
 // packages/plugin-core/dist/client.js
 init_auth_refusal();
-var CONFIG_DIR = path11.join(os11.homedir(), ".config", "memlin");
-var TOKEN_FILE = path11.join(CONFIG_DIR, "token.json");
+var CONFIG_DIR = path12.join(os11.homedir(), ".config", "memlin");
+var TOKEN_FILE = path12.join(CONFIG_DIR, "token.json");
 
 // packages/plugin-core/dist/edit-broker-local.js
 import crypto4 from "node:crypto";
@@ -26069,7 +26072,7 @@ import {
   writeFileSync as writeFileSync2
 } from "node:fs";
 import os12 from "node:os";
-import path12 from "node:path";
+import path13 from "node:path";
 import { execFileSync } from "node:child_process";
 var LOCK_STALE_MS = 1e4;
 var STATE_VERSION = 1;
@@ -26093,7 +26096,7 @@ function canonical(value) {
   try {
     return realpathSync(value);
   } catch {
-    return path12.resolve(value);
+    return path13.resolve(value);
   }
 }
 function localBrokerIdentity(cwd) {
@@ -26102,7 +26105,7 @@ function localBrokerIdentity(cwd) {
   if (!rootRaw || !commonRaw) return null;
   const root = canonical(rootRaw);
   const commonDir = canonical(
-    path12.isAbsolute(commonRaw) ? commonRaw : path12.resolve(cwd, commonRaw)
+    path13.isAbsolute(commonRaw) ? commonRaw : path13.resolve(cwd, commonRaw)
   );
   const deviceId = digest2(`${os12.hostname()}\0${os12.platform()}\0${os12.arch()}`);
   return {
@@ -26115,11 +26118,11 @@ function localBrokerIdentity(cwd) {
   };
 }
 function statePaths(identity) {
-  const dir = path12.join(identity.commonDir, "memlin");
+  const dir = path13.join(identity.commonDir, "memlin");
   return {
     dir,
-    state: path12.join(dir, "edit-broker-state.json"),
-    lock: path12.join(dir, "edit-broker.lock")
+    state: path13.join(dir, "edit-broker-state.json"),
+    lock: path13.join(dir, "edit-broker.lock")
   };
 }
 function emptyState() {
@@ -26203,24 +26206,24 @@ function releaseLocalWriteLeases(identity, sessionId, paths) {
 // packages/plugin-core/dist/edit-intent.js
 import crypto6 from "node:crypto";
 import { readFileSync as readFileSync6 } from "node:fs";
-import path17 from "node:path";
+import path18 from "node:path";
 
 // packages/plugin-core/dist/edit-activity.js
 import { execSync } from "node:child_process";
 import { realpathSync as realpathSync2 } from "node:fs";
-import path16 from "node:path";
+import path17 from "node:path";
 import os14 from "node:os";
 
 // packages/plugin-core/dist/project-resolver.js
 import { randomUUID as randomUUID8 } from "node:crypto";
 import { existsSync as existsSync2, promises as fs11, readdirSync as readdirSync2, readFileSync as readFileSync5, lstatSync } from "node:fs";
-import path15 from "node:path";
+import path16 from "node:path";
 init_workspace_binding();
 
 // packages/plugin-core/dist/auto-bind.js
 init_workspace_binding();
 import { promises as fs10 } from "node:fs";
-import path13 from "node:path";
+import path14 from "node:path";
 
 // packages/plugin-core/dist/project-resolver.js
 init_companion_client();
@@ -26285,30 +26288,30 @@ function repoPathOrNull(absPath, cwd) {
   if (top) {
     const canonicalWithMissingTail = (candidate) => {
       const tail = [];
-      let cursor = path16.resolve(candidate);
+      let cursor = path17.resolve(candidate);
       while (true) {
         try {
-          return path16.join(realpathSync2(cursor), ...tail.reverse());
+          return path17.join(realpathSync2(cursor), ...tail.reverse());
         } catch {
-          const parent = path16.dirname(cursor);
-          if (parent === cursor) return path16.resolve(candidate);
-          tail.push(path16.basename(cursor));
+          const parent = path17.dirname(cursor);
+          if (parent === cursor) return path17.resolve(candidate);
+          tail.push(path17.basename(cursor));
           cursor = parent;
         }
       }
     };
-    const rel = path16.relative(
+    const rel = path17.relative(
       canonicalWithMissingTail(top),
       canonicalWithMissingTail(absPath)
     );
-    if (rel && !rel.startsWith("..") && !path16.isAbsolute(rel)) return rel;
+    if (rel && !rel.startsWith("..") && !path17.isAbsolute(rel)) return rel;
   }
   return null;
 }
 
 // packages/plugin-core/dist/edit-broker.js
 function brokerPaths(rawPaths, cwd) {
-  return rawPaths.map((file2) => repoPathOrNull(path18.resolve(cwd, file2), cwd)).filter((relPath) => relPath !== null).map((relPath) => relPath.replaceAll(path18.sep, "/"));
+  return rawPaths.map((file2) => repoPathOrNull(path19.resolve(cwd, file2), cwd)).filter((relPath) => relPath !== null).map((relPath) => relPath.replaceAll(path19.sep, "/"));
 }
 function releaseEditBrokerTool(payload) {
   if (!payload.session_id) return;
