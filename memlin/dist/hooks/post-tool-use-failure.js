@@ -476,8 +476,8 @@ var init_parseUtil = __esm({
     init_errors();
     init_en();
     makeIssue = (params) => {
-      const { data, path: path20, errorMaps, issueData } = params;
-      const fullPath = [...path20, ...issueData.path || []];
+      const { data, path: path21, errorMaps, issueData } = params;
+      const fullPath = [...path21, ...issueData.path || []];
       const fullIssue = {
         ...issueData,
         path: fullPath
@@ -785,11 +785,11 @@ var init_types = __esm({
     init_parseUtil();
     init_util();
     ParseInputLazyPath = class {
-      constructor(parent, value, path20, key) {
+      constructor(parent, value, path21, key) {
         this._cachedPath = [];
         this.parent = parent;
         this.data = value;
-        this._path = path20;
+        this._path = path21;
         this._key = key;
       }
       get path() {
@@ -4582,19 +4582,19 @@ var init_context_engine = __esm({
           location: `linked_contexts.${index}`
         }))
       ];
-      references.forEach(({ ref, path: path20, location }) => {
+      references.forEach(({ ref, path: path21, location }) => {
         const identity = contextReferenceIdentityKey(ref);
         const prior = seen.get(identity);
         if (prior && prior.revision !== ref.revision) {
           ctx.addIssue({
             code: external_exports.ZodIssueCode.custom,
-            path: path20,
+            path: path21,
             message: `context ${identity} has conflicting revisions in ${prior.location} and ${location}`
           });
         } else if (prior && location.startsWith("linked_contexts.")) {
           ctx.addIssue({
             code: external_exports.ZodIssueCode.custom,
-            path: path20,
+            path: path21,
             message: `duplicate linked context ${identity}`
           });
         }
@@ -4908,11 +4908,11 @@ var init_context_engine = __esm({
             path: ["coverage", coverageIndex, "omitted_contexts", index, "context_ref"]
           }))
         ];
-        for (const { ref, path: path20 } of references) {
+        for (const { ref, path: path21 } of references) {
           if (!contextKeys.has(contextReferenceKey(ref))) {
             ctx.addIssue({
               code: external_exports.ZodIssueCode.custom,
-              path: path20,
+              path: path21,
               message: "provider coverage is outside the exact manifest contexts"
             });
           }
@@ -9470,10 +9470,10 @@ function assignProp(target, prop, value) {
     configurable: true
   });
 }
-function getElementAtPath(obj, path20) {
-  if (!path20)
+function getElementAtPath(obj, path21) {
+  if (!path21)
     return obj;
-  return path20.reduce((acc, key) => acc?.[key], obj);
+  return path21.reduce((acc, key) => acc?.[key], obj);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -9722,11 +9722,11 @@ function aborted(x, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path20, issues) {
+function prefixIssues(path21, issues) {
   return issues.map((iss) => {
     var _a;
     (_a = iss).path ?? (_a.path = []);
-    iss.path.unshift(path20);
+    iss.path.unshift(path21);
     return iss;
   });
 }
@@ -9915,7 +9915,7 @@ function treeifyError(error40, _mapper) {
     return issue2.message;
   };
   const result = { errors: [] };
-  const processError = (error41, path20 = []) => {
+  const processError = (error41, path21 = []) => {
     var _a, _b;
     for (const issue2 of error41.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
@@ -9925,7 +9925,7 @@ function treeifyError(error40, _mapper) {
       } else if (issue2.code === "invalid_element") {
         processError({ issues: issue2.issues }, issue2.path);
       } else {
-        const fullpath = [...path20, ...issue2.path];
+        const fullpath = [...path21, ...issue2.path];
         if (fullpath.length === 0) {
           result.errors.push(mapper(issue2));
           continue;
@@ -9955,9 +9955,9 @@ function treeifyError(error40, _mapper) {
   processError(error40);
   return result;
 }
-function toDotPath(path20) {
+function toDotPath(path21) {
   const segs = [];
-  for (const seg of path20) {
+  for (const seg of path21) {
     if (typeof seg === "number")
       segs.push(`[${seg}]`);
     else if (typeof seg === "symbol")
@@ -24304,10 +24304,10 @@ function validateFlowDefinitionSemantics(flow) {
       ],
       ...stage.bypass_target === null ? [] : [{ target: stage.bypass_target, path: `stages.${stageIndex}.bypass_target` }]
     ];
-    targets.forEach(({ target, path: path20 }) => {
+    targets.forEach(({ target, path: path21 }) => {
       if (!isReservedTarget(target) && !stageById.has(target)) {
         issues.push({
-          path: path20,
+          path: path21,
           code: "missing_transition_target",
           message: `transition target ${JSON.stringify(target)} does not exist`
         });
@@ -24337,7 +24337,7 @@ function validateFlowDefinitionSemantics(flow) {
   const visiting = /* @__PURE__ */ new Set();
   const visited = /* @__PURE__ */ new Set();
   let hasReachableEnd = false;
-  const visit = (stageId, path20, pathBounds) => {
+  const visit = (stageId, path21, pathBounds) => {
     reachable.add(stageId);
     if (visited.has(stageId)) return;
     visiting.add(stageId);
@@ -24353,7 +24353,7 @@ function validateFlowDefinitionSemantics(flow) {
         ...stage.default_transition === null ? [] : [{ target: stage.default_transition, bounded: false }],
         ...stage.bypass_target === null ? [] : [{ target: stage.bypass_target, bounded: false }]
       ];
-      const currentPath = [...path20, stageId];
+      const currentPath = [...path21, stageId];
       for (const edge of edges) {
         const { target } = edge;
         if (target === "$end") {
@@ -24400,18 +24400,18 @@ function validateFlowDefinitionSemantics(flow) {
   }
   return issues;
 }
-function validateRelativePackPath(path20) {
-  if (path20.startsWith("/") || path20.startsWith("\\")) return "path must be relative";
-  if (/^[A-Za-z]:/.test(path20) || /^[A-Za-z][A-Za-z0-9+.-]*:/.test(path20)) {
+function validateRelativePackPath(path21) {
+  if (path21.startsWith("/") || path21.startsWith("\\")) return "path must be relative";
+  if (/^[A-Za-z]:/.test(path21) || /^[A-Za-z][A-Za-z0-9+.-]*:/.test(path21)) {
     return "drive-qualified paths and URI schemes are not allowed";
   }
-  if (/[\u0000-\u001f\u007f]/.test(path20)) return "control characters are not allowed";
-  if (/%(?:2e|2f|5c)/i.test(path20)) return "encoded path traversal is not allowed";
-  if (path20.includes("\\")) return "path must use forward slashes";
-  if (path20.split("/").some((segment) => segment === ".." || segment === ".")) {
+  if (/[\u0000-\u001f\u007f]/.test(path21)) return "control characters are not allowed";
+  if (/%(?:2e|2f|5c)/i.test(path21)) return "encoded path traversal is not allowed";
+  if (path21.includes("\\")) return "path must use forward slashes";
+  if (path21.split("/").some((segment) => segment === ".." || segment === ".")) {
     return "path traversal and dot segments are not allowed";
   }
-  if (path20.split("/").some((segment) => segment.length === 0)) {
+  if (path21.split("/").some((segment) => segment.length === 0)) {
     return "path cannot contain empty segments";
   }
   return null;
@@ -24458,22 +24458,22 @@ function validateFlowPackManifestSemantics(manifest) {
       issues
     );
     role.independence.compare_against_roles.forEach((comparedRole, comparedIndex) => {
-      const path20 = `model_roles.${roleIndex}.independence.compare_against_roles.${comparedIndex}`;
+      const path21 = `model_roles.${roleIndex}.independence.compare_against_roles.${comparedIndex}`;
       if (comparedRole === role.id) {
         issues.push({
-          path: path20,
+          path: path21,
           code: "self_referential_model_independence",
           message: "a model role cannot require independence from itself"
         });
       } else if (!modelRolesById.has(comparedRole)) {
         issues.push({
-          path: path20,
+          path: path21,
           code: "missing_independence_model_role",
           message: `independence policy references undeclared model role ${JSON.stringify(comparedRole)}`
         });
       } else if (modelRolesById.get(comparedRole)?.independence !== null) {
         issues.push({
-          path: path20,
+          path: path21,
           code: "independence_reference_not_author",
           message: `independence policy must compare against an author role; ${JSON.stringify(comparedRole)} declares its own independence policy`
         });
@@ -25519,8 +25519,8 @@ var init_screen_manifest = __esm({
     ScreenIdSchema = external_exports.string().regex(SCREEN_ID_PATTERN, "Use lower-case letters, digits, dots, dashes or underscores.");
     text = (max) => external_exports.string().trim().min(1).max(max);
     ScreenRepoPathSchema = external_exports.string().min(1).max(L.pathChars).refine(
-      (path20) => !path20.startsWith("/") && !path20.includes("\\") && !path20.split("/").some((part) => part === ".." || part === "") && // eslint-disable-next-line no-control-regex
-      !/[\u0000-\u001f\u007f]/.test(path20),
+      (path21) => !path21.startsWith("/") && !path21.includes("\\") && !path21.split("/").some((part) => part === ".." || part === "") && // eslint-disable-next-line no-control-regex
+      !/[\u0000-\u001f\u007f]/.test(path21),
       "Use a path inside the repository."
     );
     ScreenEvidenceSchema = external_exports.object({
@@ -25859,7 +25859,7 @@ var init_dist = __esm({
 import { randomUUID as randomUUID6 } from "node:crypto";
 import { constants as constants3, promises as fs8 } from "node:fs";
 import os10 from "node:os";
-import path11 from "node:path";
+import path12 from "node:path";
 var GIT_POINTER_MAX_BYTES;
 var init_workspace_binding = __esm({
   "packages/plugin-core/dist/workspace-binding.js"() {
@@ -25874,7 +25874,7 @@ var init_workspace_binding = __esm({
 import http from "node:http";
 import crypto5 from "node:crypto";
 import os13 from "node:os";
-import path15 from "node:path";
+import path16 from "node:path";
 import { isDeepStrictEqual as isDeepStrictEqual3 } from "node:util";
 var init_companion_client = __esm({
   "packages/plugin-core/dist/companion-client.js"() {
@@ -25891,12 +25891,12 @@ import {
   writeFileSync as writeFileSync3
 } from "node:fs";
 import os15 from "node:os";
-import path19 from "node:path";
+import path20 from "node:path";
 import { execFileSync as execFileSync2, spawnSync } from "node:child_process";
 
 // packages/plugin-core/dist/client.js
 import { promises as fs9 } from "node:fs";
-import path12 from "node:path";
+import path13 from "node:path";
 import os11 from "node:os";
 import { createHash as createHash5, randomUUID as randomUUID7 } from "node:crypto";
 
@@ -25924,7 +25924,7 @@ import { readFileSync as readFileSync3 } from "node:fs";
 import crypto3 from "node:crypto";
 import os9 from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath as fileURLToPath2 } from "node:url";
 
 // packages/plugin-core/dist/runtime-shared.js
 async function closeHttpSockets() {
@@ -25968,16 +25968,16 @@ import os4 from "node:os";
 import path5 from "node:path";
 
 // packages/plugin-core/dist/private-mode.js
-import { constants as fsConstants2, promises as fs7 } from "node:fs";
+import { constants as fsConstants2, promises as fs7, lstatSync } from "node:fs";
 import { createHash as createHash4, randomUUID as randomUUID5 } from "node:crypto";
 import { StringDecoder } from "node:string_decoder";
 import { isDeepStrictEqual as isDeepStrictEqual2 } from "node:util";
-import path10 from "node:path";
+import path11 from "node:path";
 import os8 from "node:os";
 
 // packages/plugin-core/dist/capture-gap.js
 init_dist();
-import { createHash as createHash2, randomUUID as randomUUID4 } from "node:crypto";
+import { createHash as createHash3, randomUUID as randomUUID4 } from "node:crypto";
 import { constants, promises as fs5, readdirSync } from "node:fs";
 import os6 from "node:os";
 import path7 from "node:path";
@@ -25989,31 +25989,32 @@ import { readFileSync as readFileSync2, promises as fs4 } from "node:fs";
 import os5 from "node:os";
 import path6 from "node:path";
 
+// packages/plugin-core/dist/covered-identities.js
+import { createHash as createHash2 } from "node:crypto";
+
 // packages/plugin-core/dist/capture-gap.js
 var INCOMPLETE_CHECKPOINT_MESSAGE = "Memlin could not verify the latest conversation checkpoint. An earlier objective may have been changed or cancelled. Do not resume it from a pointer, summary, or project activity. Follow the latest explicit owner instructions. If the task is unclear, ask the owner to restate the objective, current rules, restrictions and next step together. For a new assignment, start with \u201CNew objective:\u201D and include the full scope. If verification keeps failing, start a new session with those instructions. Do not repeat memlin_resolve_task. Only after confirming the account and project, use permitted project-scoped Memlin reads to check the current overview, feature ownership, affected functions and exceptions. Report access denials.";
 var INCOMPLETE_CHECKPOINT_CONTEXT = "<memlin-context-incomplete>\n" + INCOMPLETE_CHECKPOINT_MESSAGE + "\n</memlin-context-incomplete>\n";
 
-// packages/plugin-core/dist/covered-identities.js
-import { createHash as createHash3 } from "node:crypto";
-var KEY_BYTES = 26;
-var SLOT_BYTES = 4096;
-var OVERLAP = KEY_BYTES + SLOT_BYTES;
-
 // packages/plugin-core/dist/private-mode.js
 init_atomic_rename();
+
+// packages/plugin-core/dist/codex-first-turn.js
+import path8 from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 // packages/plugin-core/dist/state.js
 import { constants as constants2, promises as fs6 } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
-import path8 from "node:path";
+import path9 from "node:path";
 import os7 from "node:os";
 import crypto2 from "node:crypto";
 init_atomic_rename();
-var STATE_FILE = path8.join(os7.homedir(), ".config", "memlin", "state.json");
+var STATE_FILE = path9.join(os7.homedir(), ".config", "memlin", "state.json");
 var LOCK_DIR = `${STATE_FILE}.lock`;
 
 // packages/plugin-core/dist/transcript.js
-import path9 from "node:path";
+import path10 from "node:path";
 var roleLine = /(?:###[^\S\r\n]+(?:user|assistant|tool|system|data|Unattributed context \(not verified owner instructions\))|(?:user|assistant):)[^\S\r\n]*$/im;
 var embeddedRole = new RegExp(roleLine, "gim");
 var wholeRole = new RegExp("^[^\\S\\r\\n]*" + roleLine.source, "im");
@@ -26055,8 +26056,8 @@ function exitHook(code, maxDrainMs = HOOK_WATCHDOG_MS) {
 
 // packages/plugin-core/dist/client.js
 init_auth_refusal();
-var CONFIG_DIR = path12.join(os11.homedir(), ".config", "memlin");
-var TOKEN_FILE = path12.join(CONFIG_DIR, "token.json");
+var CONFIG_DIR = path13.join(os11.homedir(), ".config", "memlin");
+var TOKEN_FILE = path13.join(CONFIG_DIR, "token.json");
 
 // packages/plugin-core/dist/edit-broker-local.js
 import crypto4 from "node:crypto";
@@ -26072,7 +26073,7 @@ import {
   writeFileSync as writeFileSync2
 } from "node:fs";
 import os12 from "node:os";
-import path13 from "node:path";
+import path14 from "node:path";
 import { execFileSync } from "node:child_process";
 var LOCK_STALE_MS = 1e4;
 var STATE_VERSION = 1;
@@ -26096,7 +26097,7 @@ function canonical(value) {
   try {
     return realpathSync(value);
   } catch {
-    return path13.resolve(value);
+    return path14.resolve(value);
   }
 }
 function localBrokerIdentity(cwd) {
@@ -26105,7 +26106,7 @@ function localBrokerIdentity(cwd) {
   if (!rootRaw || !commonRaw) return null;
   const root = canonical(rootRaw);
   const commonDir = canonical(
-    path13.isAbsolute(commonRaw) ? commonRaw : path13.resolve(cwd, commonRaw)
+    path14.isAbsolute(commonRaw) ? commonRaw : path14.resolve(cwd, commonRaw)
   );
   const deviceId = digest2(`${os12.hostname()}\0${os12.platform()}\0${os12.arch()}`);
   return {
@@ -26118,11 +26119,11 @@ function localBrokerIdentity(cwd) {
   };
 }
 function statePaths(identity) {
-  const dir = path13.join(identity.commonDir, "memlin");
+  const dir = path14.join(identity.commonDir, "memlin");
   return {
     dir,
-    state: path13.join(dir, "edit-broker-state.json"),
-    lock: path13.join(dir, "edit-broker.lock")
+    state: path14.join(dir, "edit-broker-state.json"),
+    lock: path14.join(dir, "edit-broker.lock")
   };
 }
 function emptyState() {
@@ -26206,24 +26207,24 @@ function releaseLocalWriteLeases(identity, sessionId, paths) {
 // packages/plugin-core/dist/edit-intent.js
 import crypto6 from "node:crypto";
 import { readFileSync as readFileSync6 } from "node:fs";
-import path18 from "node:path";
+import path19 from "node:path";
 
 // packages/plugin-core/dist/edit-activity.js
 import { execSync } from "node:child_process";
 import { realpathSync as realpathSync2 } from "node:fs";
-import path17 from "node:path";
+import path18 from "node:path";
 import os14 from "node:os";
 
 // packages/plugin-core/dist/project-resolver.js
 import { randomUUID as randomUUID8 } from "node:crypto";
-import { existsSync as existsSync2, promises as fs11, readdirSync as readdirSync2, readFileSync as readFileSync5, lstatSync } from "node:fs";
-import path16 from "node:path";
+import { existsSync as existsSync2, promises as fs11, readdirSync as readdirSync2, readFileSync as readFileSync5, lstatSync as lstatSync2 } from "node:fs";
+import path17 from "node:path";
 init_workspace_binding();
 
 // packages/plugin-core/dist/auto-bind.js
 init_workspace_binding();
 import { promises as fs10 } from "node:fs";
-import path14 from "node:path";
+import path15 from "node:path";
 
 // packages/plugin-core/dist/project-resolver.js
 init_companion_client();
@@ -26288,30 +26289,30 @@ function repoPathOrNull(absPath, cwd) {
   if (top) {
     const canonicalWithMissingTail = (candidate) => {
       const tail = [];
-      let cursor = path17.resolve(candidate);
+      let cursor = path18.resolve(candidate);
       while (true) {
         try {
-          return path17.join(realpathSync2(cursor), ...tail.reverse());
+          return path18.join(realpathSync2(cursor), ...tail.reverse());
         } catch {
-          const parent = path17.dirname(cursor);
-          if (parent === cursor) return path17.resolve(candidate);
-          tail.push(path17.basename(cursor));
+          const parent = path18.dirname(cursor);
+          if (parent === cursor) return path18.resolve(candidate);
+          tail.push(path18.basename(cursor));
           cursor = parent;
         }
       }
     };
-    const rel = path17.relative(
+    const rel = path18.relative(
       canonicalWithMissingTail(top),
       canonicalWithMissingTail(absPath)
     );
-    if (rel && !rel.startsWith("..") && !path17.isAbsolute(rel)) return rel;
+    if (rel && !rel.startsWith("..") && !path18.isAbsolute(rel)) return rel;
   }
   return null;
 }
 
 // packages/plugin-core/dist/edit-broker.js
 function brokerPaths(rawPaths, cwd) {
-  return rawPaths.map((file2) => repoPathOrNull(path19.resolve(cwd, file2), cwd)).filter((relPath) => relPath !== null).map((relPath) => relPath.replaceAll(path19.sep, "/"));
+  return rawPaths.map((file2) => repoPathOrNull(path20.resolve(cwd, file2), cwd)).filter((relPath) => relPath !== null).map((relPath) => relPath.replaceAll(path20.sep, "/"));
 }
 function releaseEditBrokerTool(payload) {
   if (!payload.session_id) return;
